@@ -1877,16 +1877,18 @@ type TdxMinuteTimeData struct {
 
 // TdxMinuteTimeDataBundle 分时图数据包（含当日行情概览，供前端绘制分时图）
 type TdxMinuteTimeDataBundle struct {
-	StockCode string              `json:"stockCode"`
-	Date      string              `json:"date"`     // "2006-01-02"
-	PreClose  float64             `json:"preClose"` // 昨收
-	Open      float64             `json:"open"`     // 今开
-	High      float64             `json:"high"`
-	Low       float64             `json:"low"`
-	Close     float64             `json:"close"`
-	Vol       uint32              `json:"vol"`    // 总成交量
-	Amount    float64             `json:"amount"` // 总成交额
-	Items     []TdxMinuteTimeData `json:"items"`  // 分时点
+	StockCode  string              `json:"stockCode"`
+	Source     string              `json:"source"`
+	ReceivedAt string              `json:"receivedAt"`
+	Date       string              `json:"date"`     // "2006-01-02"
+	PreClose   float64             `json:"preClose"` // 昨收
+	Open       float64             `json:"open"`     // 今开
+	High       float64             `json:"high"`
+	Low        float64             `json:"low"`
+	Close      float64             `json:"close"`
+	Vol        uint32              `json:"vol"`    // 总成交量
+	Amount     float64             `json:"amount"` // 总成交额
+	Items      []TdxMinuteTimeData `json:"items"`  // 分时点
 }
 
 // TdxTransactionData 分笔成交明细

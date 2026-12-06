@@ -814,6 +814,33 @@ func (a *App) GetStockBoardInfoList() []data.StockBoardInfo {
 	return data.NewStockDataApi().GetStockBoardInfoList()
 }
 
+func quoteSourceForStockCode(stockCode string) string {
+	normalizedCode := strings.ToLower(strings.TrimSpace(data.ConvertTushareCodeToStockCode(stockCode)))
+	switch {
+	case data.IsBinanceFuturesCode(normalizedCode):
+		return "Binance 行情"
+	case data.IsBitgetFuturesCode(normalizedCode):
+		return "Bitget 行情"
+	case strings.HasPrefix(normalizedCode, "us"), strings.HasPrefix(normalizedCode, "gb_"), strings.HasSuffix(normalizedCode, ".us"):
+		return "新浪财经"
+	default:
+		return "腾讯行情"
+	}
+}
+
+// minutePriceLineSourceForCode mirrors GetStockMinutePriceData's route; regular A/HK/US symbols all use Tencent there.
+func minutePriceLineSourceForCode(stockCode string) string {
+	normalizedCode := strings.ToLower(strings.TrimSpace(data.ConvertTushareCodeToStockCode(stockCode)))
+	switch {
+	case data.IsBinanceFuturesCode(normalizedCode):
+		return "Binance 行情"
+	case data.IsBitgetFuturesCode(normalizedCode):
+		return "Bitget 行情"
+	default:
+		return "腾讯行情"
+	}
+}
+
 func (a *App) GetStockRealTimePrice(stockCode string) map[string]any {
 	stockDatas, err := data.NewStockDataApi().GetStockCodeRealTimeData(stockCode)
 	if err != nil || stockDatas == nil || len(*stockDatas) == 0 {
@@ -842,10 +869,19 @@ func (a *App) GetStockRealTimePrice(stockCode string) map[string]any {
 	return map[string]any{
 		"code":          0,
 		"message":       "success",
+		"source":        quoteSourceForStockCode(stockCode),
+		"receivedAt":    time.Now().Format(time.RFC3339),
 		"price":         price,
 		"name":          stock.Name,
 		"preClose":      preClose,
 		"changePercent": changePercent,
+		"change":        price - preClose,
+		"open":          stock.Open,
+		"high":          stock.High,
+		"low":           stock.Low,
+		"volume":        stock.Volume,
+		"amount":        stock.Amount,
+		"time":          stock.Time,
 	}
 }
 
@@ -902,4 +938,19 @@ func (a *App) GetAllConceptCodes() []map[string]string {
 // GetBKConstituentStocks 获取板块/概念的成分股实时行情（按主力净流入降序）
 func (a *App) GetBKConstituentStocks(bkCode string) []models.BKConstituentStock {
 	return data.NewBKConstituentsApi().GetBKConstituentStocks(bkCode)
+}
+
+// GetMarketCloudSnapshot 获取原生大盘云图聚合快照（scope: "all" | "full" | "BKxxxx"）
+func (a *App) GetMarketCloudSnapshot(scope string) *data.MarketCloudSnapshot {
+	return data.NewMarketCloudApi().GetMarketCloudSnapshot(scope)
+}
+
+// GetMarketTurnoverStats 获取大盘量能诊断统计（实时额、同刻较上日、预测全天额、5日/60日均额）
+func (a *App) GetMarketTurnoverStats() *data.MarketTurnoverStats {
+	res, err := data.NewClsMarketApi().GetMarketTurnoverStats()
+	if err != nil {
+		logger.SugaredLogger.Errorf("GetMarketTurnoverStats error: %v", err)
+		return nil
+	}
+	return res
 }

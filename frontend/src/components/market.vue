@@ -1,26 +1,6 @@
 <script setup>
-import * as echarts from "echarts";
 import {computed, h, nextTick, onBeforeMount, onBeforeUnmount, onMounted,onUnmounted, ref} from 'vue'
-import {
-  GetAIResponseResult,
-  GetConfig,
-  GetIndustryRank,
-  GetPromptTemplates,
-  GetTelegraphList,
-  GlobalStockIndexes,
-  IsTradingTime,
-  IsHKTradingTime,
-  IsUSTradingTime,
-  OpenURL,
-  ReFleshTelegraphList,
-  SaveAIResponseResult,
-  SaveAsMarkdown,
-  ShareAnalysis,
-  SummaryStockNews,
-  AbortSummaryStockNewsByEvent,
-  GetVersionInfo,
-  GetAiConfigs,
-} from "../../wailsjs/go/main/App";
+import { GetAIResponseResult, GetConfig, GetIndustryRank, GetPromptTemplates, GetTelegraphList, GlobalStockIndexes, IsTradingTime, IsHKTradingTime, IsUSTradingTime, OpenURL, ReFleshTelegraphList, SaveAIResponseResult, SaveAsMarkdown, SummaryStockNews, AbortSummaryStockNewsByEvent, GetVersionInfo, GetAiConfigs } from "../../wailsjs/go/main/App";
 import {EventsOff, EventsOn} from "../../wailsjs/runtime";
 import NewsList from "./newsList.vue";
 import PolicyNewsList from "./PolicyNewsList.vue";
@@ -191,7 +171,7 @@ onBeforeMount(() => {
 
   GetAiConfigs().then(res=>{
     aiConfigs.value = res
-    aiConfigId.value = res[0].ID
+    aiConfigId.value = res?.[0]?.ID ?? null
   })
   GetTelegraphList("财联社电报").then((res) => {
     telegraphList.value = res
@@ -539,30 +519,6 @@ async function copyToClipboard() {
 function saveAsMarkdown() {
   SaveAsMarkdown('市场资讯', '市场资讯').then(result => {
     message.success(result)
-  })
-}
-
-function share() {
-  ShareAnalysis('市场资讯', '市场资讯').then(msg => {
-    //message.info(msg)
-    notify.info({
-      avatar: () =>
-          h(NAvatar, {
-            size: 'small',
-            round: false,
-            src: icon.value
-          }),
-      title: '分享到社区',
-      duration: 1000 * 30,
-      content: () => {
-        return h('div', {
-          style: {
-            'text-align': 'left',
-            'font-size': '14px',
-          }
-        }, {default: () => msg})
-      },
-    })
   })
 }
 
@@ -1078,7 +1034,7 @@ function ReFlesh(source) {
         <n-button v-if="isSummaryStreaming" size="tiny" type="error" @click="abortSummary">中断</n-button>
         <n-button size="tiny" type="success" @click="copyToClipboard">复制到剪切板</n-button>
         <n-button size="tiny" type="primary" @click="saveAsMarkdown">保存为Markdown文件</n-button>
-        <n-button size="tiny" type="error" @click="share">分享到项目社区</n-button>
+
       </n-flex>
     </template>
   </n-modal>
@@ -1090,8 +1046,6 @@ function ReFlesh(source) {
       </n-button>
     </n-input-group>
   </div>
-
-
 
 </template>
 <style scoped>

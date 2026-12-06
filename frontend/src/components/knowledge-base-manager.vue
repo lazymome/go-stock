@@ -398,9 +398,7 @@
                     <n-button text size="tiny" :loading="kbqaExportLoading" :disabled="!kbqaAnswer" @click="exportKbqaAnswerImage" title="导出为图片">
                       <n-icon :component="ImageOutline" size="18" />
                     </n-button>
-                    <n-button text size="tiny" :loading="kbqaShareLoading" :disabled="!kbqaAnswer" @click="shareKbqaAnswerToCommunity" title="分享到社区">
-                      <n-icon :component="ShareSocialOutline" size="18" />
-                    </n-button>
+
                     <n-button text size="tiny" @click="answerCollapsed = true" title="向右收起">
                       <n-icon :component="LayoutSidebarRightCollapse" size="18" />
                     </n-button>
@@ -782,17 +780,7 @@ import {
   LayoutSidebarLeftCollapse, LayoutSidebarRightCollapse,
   LayoutSidebarLeftExpand, LayoutSidebarRightExpand
 } from '@vicons/tabler'
-import {
-  ListKnowledgeBases, CreateKnowledgeBase, DeleteKnowledgeBase,
-  UploadKBFiles, AddKBDocument, SearchKnowledgeBase,
-  ListKBDocuments, ListKBDocumentsPaged, DeleteKBDocument, PickKBFilePaths, ListAIServicesForKB,
-  GetLongTermMemoryAiConfigId, SetLongTermMemoryAiConfigId,
-  GetLongTermMemoryRetentionSetting, SetLongTermMemoryRetentionSetting,
-  GetAllKBVectorizingStatuses, GetKBVectorizingStatus, GetKnowledgeBase,
-  GetLongTermMemoryInfo, SearchLongTermMemory,
-  SearchAllKnowledge, ChatWithAgentKBQA, AbortChatWithAgent, GetAiConfigs,
-  GetConfig, ShareText, SaveImage
-} from '../../wailsjs/go/main/App'
+import { ListKnowledgeBases, CreateKnowledgeBase, DeleteKnowledgeBase, UploadKBFiles, AddKBDocument, SearchKnowledgeBase, ListKBDocuments, ListKBDocumentsPaged, DeleteKBDocument, PickKBFilePaths, ListAIServicesForKB, GetLongTermMemoryAiConfigId, SetLongTermMemoryAiConfigId, GetLongTermMemoryRetentionSetting, SetLongTermMemoryRetentionSetting, GetAllKBVectorizingStatuses, GetKBVectorizingStatus, GetKnowledgeBase, GetLongTermMemoryInfo, SearchLongTermMemory, SearchAllKnowledge, ChatWithAgentKBQA, AbortChatWithAgent, GetAiConfigs, GetConfig, SaveImage } from "../../wailsjs/go/main/App";
 import html2canvas from 'html2canvas'
 import { EventsOn, EventsOff } from '../../wailsjs/runtime'
 import { MdPreview } from 'md-editor-v3'
@@ -1034,25 +1022,7 @@ async function copyKbqaAnswer() {
 }
 
 // 分享 AI 回答到项目社区
-function shareKbqaAnswerToCommunity() {
-  const text = (kbqaAnswer.value || '').trim()
-  if (!text) {
-    message.warning('暂无可分享的回答内容')
-    return
-  }
-  if (kbqaShareLoading.value) return
-  kbqaShareLoading.value = true
-  ShareText(text, '')
-    .then((msg) => {
-      message.success(msg || '已分享到社区')
-    })
-    .catch((err) => {
-      message.error('分享失败: ' + (err?.message ?? err))
-    })
-    .finally(() => {
-      kbqaShareLoading.value = false
-    })
-}
+
 
 // 导出 AI 回答为图片：用 html2canvas 截取 MdPreview 预览区
 async function exportKbqaAnswerImage() {

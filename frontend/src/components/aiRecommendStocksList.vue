@@ -1,18 +1,7 @@
 <script setup>
 import {computed, h, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, reactive, watch} from 'vue'
 import {useRouter} from 'vue-router'
-import {
-  GetAiRecommendStocksList,
-  GetAiRecommendStocksTodayStats,
-  GetConfig,
-  GetSponsorInfo,
-  DeleteAiRecommendStocks,
-  UpdateAiRecommendStocksAlert,
-  ShareAnalysis,
-  RunRecommendBacktest,
-  ListRecommendBacktest,
-  GetStocksRealtimeQuotes
-} from "../../wailsjs/go/main/App";
+import { GetAiRecommendStocksList, GetAiRecommendStocksTodayStats, GetConfig, DeleteAiRecommendStocks, UpdateAiRecommendStocksAlert, RunRecommendBacktest, ListRecommendBacktest, GetStocksRealtimeQuotes } from "../../wailsjs/go/main/App";
 import {NAvatar, NButton, NEllipsis, NSwitch, NTag, NText, useMessage, useNotification} from "naive-ui";
 import StockLightweightKlineChart from "./StockLightweightKlineChart.vue";
 import { KLINE_MODAL_CONTENT_STYLE, KLINE_MODAL_STYLE, useKlineModalFit } from "./kline/useKlineModalFit";
@@ -25,11 +14,9 @@ import {format} from "date-fns";
 import {boardByCodeRef, codeDigits, conceptOptionsRef, ensureBoardData, industryOptionsRef} from "./useStockBoard";
 
 const notify = useNotification()
-const vipLevel=ref("");
-const vipStartTime=ref("");
-const vipEndTime=ref("");
+
 const expired=ref(false)
-const isValidVip=ref(false) // 是否是会员
+
 
 onBeforeMount(()=> {
   GetConfig().then(result => {
@@ -38,22 +25,7 @@ onBeforeMount(()=> {
     }
   })
 
-  GetSponsorInfo().then((res) => {
-   // console.log(res)
-    vipLevel.value = res.vipLevel;
-    vipStartTime.value = res.vipStartTime;
-    vipEndTime.value = res.vipEndTime;
-    //判断时间是否到期
-    if (res.vipLevel) {
-      if (res.vipEndTime < format(new Date(), 'yyyy-MM-dd HH:mm:ss')) {
-        //notify.warning({content: 'VIP已到期'})
-        expired.value = true;
-      }
-    }else{
-      //notify.success({content: '未开通VIP'})
-    }
-    isValidVip.value = !(vipLevel.value === "" || Number(vipLevel.value) <= 0);
-  })
+
 })
 onMounted(() => {
   // 板块/概念映射懒加载（过滤下拉与表格列用），失败不影响信号功能
@@ -182,10 +154,6 @@ const columnsRef = ref([
     key: 'stockPrice',
     render(row, index) {
 
-      if(vipLevel.value===""|| Number(vipLevel.value) <=0){
-        return h(NText, { type: "info" }, { default: () => row.stockPrice })
-      }
-
       let diff = ((Number(row.stockCurrentPrice) - Number(row.stockPrice))/ Number(row.stockPrice)*100).toFixed(2)
       let flagStr="暂平"
       let flag="info"
@@ -229,10 +197,6 @@ const columnsRef = ref([
     title: '开仓价',
     key: 'recommendBuyPrice',
     render(row, index) {
-      if(vipLevel.value===""|| Number(vipLevel.value) <=0){
-        return h(NText, { type: "info" }, { default: () => row.recommendBuyPrice })
-      }
-
 
       if(row.recommendBuyPrice.includes("-")){
         let prices= row.recommendBuyPrice.split("-")
@@ -251,9 +215,7 @@ const columnsRef = ref([
     title: '止盈价',
     key: 'recommendStopProfitPrice',
     render(row, index) {
-      if(vipLevel.value===""|| Number(vipLevel.value) <=0){
-        return h(NText, { type: "info" }, { default: () => row.recommendStopProfitPrice })
-      }
+
       if(row.recommendStopProfitPrice.includes("-")){
         let prices= row.recommendStopProfitPrice.split("-")
         if(Number(row.stockCurrentPrice)>=Number(prices[0])&&Number(row.stockCurrentPrice)<=Number(prices[1])){
@@ -271,9 +233,7 @@ const columnsRef = ref([
     title: '止损价',
     key: 'recommendStopLossPrice',
     render(row, index) {
-      if(vipLevel.value===""|| Number(vipLevel.value) <=0){
-        return h(NText, { type: "info" }, { default: () => row.recommendStopLossPrice })
-      }
+
       if(row.recommendStopLossPrice.includes("-")){
         let prices= row.recommendStopLossPrice.split("-")
         if(Number(row.stockCurrentPrice)<=Number(prices[0])){
@@ -293,21 +253,21 @@ const columnsRef = ref([
     title: '推荐理由',
     key: 'recommendReason',
     ellipsis: {
-      tooltip: isValidVip
+      tooltip: true
     }
   },
   {
     title: '风险提示',
     key: 'riskRemarks',
     ellipsis: {
-      tooltip: isValidVip
+      tooltip: true
     }
   },
   {
     title: '备注',
     key: 'remarks',
     ellipsis: {
-      tooltip: isValidVip
+      tooltip: true
     }
   },
   {
@@ -510,10 +470,7 @@ function recommendRangeToSinglePrice(p) {
 }
 
 function showDetail(row) {
-  if(vipLevel.value===""|| Number(vipLevel.value) <=0){
-    notify.warning({content: '未开通VIP或者已经过期'})
-    return
-  }
+
   modalDataRef.title = row.stockName
   modalDataRef.content = row.recommendReason
   modalDataRef.riskRemarks = row.riskRemarks
@@ -1133,8 +1090,10 @@ const signalColumns = [
       const q = quoteMapRef.value[quoteKey(row.code)]
       if (!q || !q.price) return h(NText, { depth: 3, style: 'font-size:12px;' }, { default: () => '—' })
       const pct = Number(q.changePercent) || 0
+      const receivedAt = q.receivedAt ? new Date(q.receivedAt).toLocaleString('zh-CN', { hour12: false }) : '时间不可用'
+      const sourceTitle = `${q.source || '行情源待确认'} · 数据时间 ${q.time || '未提供'} · 接收于 ${receivedAt}`
       return [
-        h('div', { style: 'font-weight:600;line-height:1.3;' }, { default: () => q.price.toFixed(2) }),
+        h('div', { title: sourceTitle, style: 'font-weight:600;line-height:1.3;' }, { default: () => q.price.toFixed(2) }),
         h(NText, { type: pct > 0 ? 'error' : pct < 0 ? 'success' : 'default', style: 'font-size:11px;' },
           { default: () => `今 ${pct > 0 ? '+' : ''}${pct.toFixed(2)}%` })
       ]

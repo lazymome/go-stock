@@ -30,8 +30,9 @@ const skillFileName = "SKILL.md"
 // 本实现复用 eino 的 frontmatter 提取与解析逻辑，但在单个技能解析失败时仅记录
 // 警告日志并跳过该技能，保证其余技能正常加载、Agent 不受影响。
 type tolerantSkillBackend struct {
-	backend filesystem.Backend
-	baseDir string
+	backend     filesystem.Backend
+	baseDir     string
+	displayBase string
 }
 
 // newTolerantSkillBackend 创建容错技能后端，扫描 baseDir 下的一级子目录 SKILL.md。
@@ -117,10 +118,16 @@ func (b *tolerantSkillBackend) loadSkillFromFile(ctx context.Context, path strin
 		return skill.Skill{}, fmt.Errorf("解析 frontmatter 失败: %w", err)
 	}
 
+	displayDir := filepath.Dir(path)
+	if b.displayBase != "" {
+		if rel, e := filepath.Rel(b.baseDir, displayDir); e == nil {
+			displayDir = b.displayBase + "/" + filepath.ToSlash(rel)
+		}
+	}
 	return skill.Skill{
 		FrontMatter:   fm,
 		Content:       strings.TrimSpace(content),
-		BaseDirectory: filepath.Dir(path),
+		BaseDirectory: displayDir,
 	}, nil
 }
 

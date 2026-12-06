@@ -1,13 +1,5 @@
 <script setup>
-import {
-  GetStockList,
-  GetConfig,
-  GetEffectiveSponsorVip,
-  GetVersionInfo,
-  GetBinanceFuturesSymbols,
-  GetBitgetFuturesSymbols,
-  GetOkxInstruments,
-} from '../../wailsjs/go/main/App'
+import { GetStockList, GetConfig, GetVersionInfo, GetBinanceFuturesSymbols, GetBitgetFuturesSymbols, GetOkxInstruments } from "../../wailsjs/go/main/App";
 import { EventsOn } from '../../wailsjs/runtime'
 import { pinyin } from 'pinyin-pro'
 import StockLightweightKlineChart from './StockLightweightKlineChart.vue'
@@ -49,11 +41,7 @@ const chartHeight = ref(180)
 let pageResizeObserver = null
 const recentStocks = ref([])
 const unsupportedCode = ref(false)
-const vipLevel = ref(0)
-/** 赞助码未生效原因（如"VIP 已到期/尚未生效/字段异常"），用于解释为什么等级显示为 0 */
-const vipReason = ref('')
-const showVipModal = ref(false)
-let vipTimer = null
+
 let stockChangeHandler = null
 // 合约清单（币安 USDT-M 永续 bn: + Bitget 美股永续 bt: + OKX ok:）：用于搜索联想与展示名解析
 const contractList = ref([])
@@ -96,29 +84,6 @@ function toEastMoneyCode(code) {
   // 纯字母代码视为美股（如 AAPL → AAPL.US）
   if (/^[a-zA-Z]+$/.test(c)) return c.toUpperCase() + '.US'
   return ''
-}
-
-async function refreshEffectiveVip() {
-  try {
-    const r = await GetEffectiveSponsorVip()
-    const active = !!r?.active
-    const lvl = Number(r?.vipLevel ?? 0)
-    vipLevel.value = active && !Number.isNaN(lvl) ? lvl : 0
-    vipReason.value = active ? '' : String(r?.reason ?? '')
-  } catch (_) {
-    vipLevel.value = 0
-    vipReason.value = ''
-  }
-}
-
-function startVipCheck() {
-  if (vipTimer) clearInterval(vipTimer)
-  if (vipLevel.value < 2) {
-    showVipModal.value = true
-    vipTimer = setInterval(() => {
-      showVipModal.value = true
-    }, 60000)
-  }
 }
 
 // 检索归一化：全角转半角，并去掉空格、连字符等分隔符，保证「连打」能命中
@@ -364,7 +329,7 @@ function onQuickKeydown(e) {
 
 // 全局键盘监听：焦点不在输入框时，敲任意可见字符即唤起快捷搜索
 function onGlobalKeydown(e) {
-  if (quickSearchVisible.value || showVipModal.value) return
+  if (quickSearchVisible.value ) return
   if (e.ctrlKey || e.metaKey || e.altKey) return
   const t = e.target
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
@@ -449,9 +414,6 @@ onMounted(async () => {
   if (titleBarRef.value) pageResizeObserver.observe(titleBarRef.value)
   window.addEventListener('keydown', onGlobalKeydown)
 
-  await refreshEffectiveVip()
-  startVipCheck()
-
   stockChangeHandler = (data) => {
     if (data && data.ts_code) {
       const emCode = toEastMoneyCode(data.ts_code)
@@ -474,10 +436,7 @@ onBeforeUnmount(() => {
   pageResizeObserver?.disconnect()
   pageResizeObserver = null
   window.removeEventListener('keydown', onGlobalKeydown)
-  if (vipTimer) {
-    clearInterval(vipTimer)
-    vipTimer = null
-  }
+
 })
 </script>
 
@@ -560,28 +519,7 @@ onBeforeUnmount(() => {
       <div v-else class="quick-search-empty">无匹配结果</div>
     </div>
 
-    <n-modal v-model:show="showVipModal" :close-on-esc="true" :mask-closable="true" :z-index="9999">
-      <n-card style="max-width: 440px; border-radius: 16px; padding: 24px" :theme-overrides="darkTheme ? { color: '#1e1e1e', textColor: '#e2e8f0' } : {}" role="dialog" aria-modal="true">
-        <NFlex vertical align="center" :size="20">
-          <NText style="font-size: 40px">🌟</NText>
-          <NText :depth="darkTheme ? 1 : 3" style="font-size: 17px; font-weight: 700">K线技术分析 · VIP专属功能</NText>
-          <NText depth="3" style="font-size: 13px; text-align: center; line-height: 2">
-            K线技术分析为 <NText type="warning" style="font-weight:600">VIP2</NText> 及以上赞助用户专属功能<br/>
-            当前等级：<NText type="warning" style="font-weight:600">VIP{{ vipLevel }}</NText>
-          </NText>
-          <NText v-if="vipReason" type="error" style="font-size: 13px; text-align: center; line-height: 2">
-            赞助码状态：{{ vipReason }}
-          </NText>
-          <NText depth="3" style="font-size: 12px; text-align: center; line-height: 2; color: #888">
-            开源不易，您的赞助是对作者最大的鼓励，也是项目持续迭代的动力 ❤️<br/>
-            前往「关于」页面了解赞助详情，升级后即可解锁完整功能。
-          </NText>
-          <NButton type="primary" size="large" round style="width: 200px; margin-top: 4px" @click="showVipModal = false">
-            我知道了
-          </NButton>
-        </NFlex>
-      </n-card>
-    </n-modal>
+
   </div>
 </template>
 

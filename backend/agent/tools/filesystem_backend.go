@@ -68,15 +68,84 @@ func (b *LocalFilesystemBackend) resolve(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("解析路径失败 %q: %w", path, err)
 	}
+	// Resolve existing parents as well: writes may target a new file below an
+	// existing junction. filepath.Abs alone does not resolve any links.
+	root, err := filepath.EvalSymlinks(b.rootDir)
+	if err != nil {
+		return "", err
+	}
+	parent := abs
+	var suffix []string
+	for {
+		resolved, e := filepath.EvalSymlinks(parent)
+		if e == nil {
+			abs = resolved
+			for i := len(suffix) - 1; i >= 0; i-- {
+				abs = filepath.Join(abs, suffix[i])
+			}
+			break
+		}
+		if !os.IsNotExist(e) {
+			return "", e
+		}
+		next := filepath.Dir(parent)
+		if next == parent {
+			return "", e
+		}
+		suffix = append(suffix, filepath.Base(parent))
+		parent = next
+	}
 	// 验证最终路径必须在沙箱根之下（或等于沙箱根）
-	rel, err := filepath.Rel(b.rootDir, abs)
+	rel, err := filepath.Rel(root, abs)
 	if err != nil {
 		return "", fmt.Errorf("路径不在沙箱内 %q: %w", path, err)
 	}
-	if strings.HasPrefix(rel, "..") {
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("路径越界，禁止访问沙箱外目录 %q", path)
 	}
 	return abs, nil
+}
+
+// Rooted operations also enforce containment at open time, including a link
+// replacement racing the preliminary validation above.
+func (b *LocalFilesystemBackend) openRootPath(target string) (*os.Root, string, error) {
+	rootPath, err := filepath.EvalSymlinks(b.rootDir)
+	if err != nil {
+		return nil, "", err
+	}
+	rel, err := filepath.Rel(rootPath, target)
+	if err != nil {
+		return nil, "", err
+	}
+	root, err := os.OpenRoot(rootPath)
+	return root, rel, err
+}
+func (b *LocalFilesystemBackend) openFile(target string) (*os.File, error) {
+	root, rel, err := b.openRootPath(target)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.Open(rel)
+}
+func (b *LocalFilesystemBackend) readFile(target string) ([]byte, error) {
+	root, rel, err := b.openRootPath(target)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(rel)
+}
+func (b *LocalFilesystemBackend) writeFile(target string, data []byte) error {
+	root, rel, err := b.openRootPath(target)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err = root.MkdirAll(filepath.Dir(rel), 0755); err != nil {
+		return err
+	}
+	return root.WriteFile(rel, data, 0644)
 }
 
 // LsInfo 列出指定目录下的文件信息。
@@ -92,7 +161,12 @@ func (b *LocalFilesystemBackend) LsInfo(ctx context.Context, req *filesystem.LsI
 	if err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(target)
+	directory, err := b.openFile(target)
+	if err != nil {
+		return nil, err
+	}
+	defer directory.Close()
+	entries, err := directory.ReadDir(-1)
 	if err != nil {
 		return nil, fmt.Errorf("读取目录失败 %q: %w", target, err)
 	}
@@ -122,7 +196,7 @@ func (b *LocalFilesystemBackend) Read(ctx context.Context, req *filesystem.ReadR
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.Open(target)
+	file, err := b.openFile(target)
 	if err != nil {
 		return nil, fmt.Errorf("打开文件失败 %q: %w", req.FilePath, err)
 	}
@@ -258,7 +332,7 @@ func (b *LocalFilesystemBackend) GrepRaw(ctx context.Context, req *filesystem.Gr
 		}
 
 		// 读取并扫描文件
-		file, err := os.Open(path)
+		file, err := b.openFile(path)
 		if err != nil {
 			return nil
 		}
@@ -350,7 +424,15 @@ func (b *LocalFilesystemBackend) GlobInfo(ctx context.Context, req *filesystem.G
 		return nil, err
 	}
 	// 使用 os.DirFS 配合 doublestar.GlobWalk
-	fsys := os.DirFS(baseAbs)
+	root, rel, err := b.openRootPath(baseAbs)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	fsys, err := fs.Sub(root.FS(), filepath.ToSlash(rel))
+	if err != nil {
+		return nil, err
+	}
 	var result []filesystem.FileInfo
 	err = doublestar.GlobWalk(fsys, req.Pattern, func(path string, d fs.DirEntry) error {
 		if ctx.Err() != nil {
@@ -386,11 +468,7 @@ func (b *LocalFilesystemBackend) Write(ctx context.Context, req *filesystem.Writ
 		return err
 	}
 	// 确保父目录存在
-	parent := filepath.Dir(target)
-	if err := os.MkdirAll(parent, 0o755); err != nil {
-		return fmt.Errorf("创建目录失败 %q: %w", parent, err)
-	}
-	if err := os.WriteFile(target, []byte(req.Content), 0o644); err != nil {
+	if err := b.writeFile(target, []byte(req.Content)); err != nil {
 		return fmt.Errorf("写入文件失败 %q: %w", req.FilePath, err)
 	}
 	return nil
@@ -411,7 +489,7 @@ func (b *LocalFilesystemBackend) Edit(ctx context.Context, req *filesystem.EditR
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(target)
+	data, err := b.readFile(target)
 	if err != nil {
 		return fmt.Errorf("读取文件失败 %q: %w", req.FilePath, err)
 	}
@@ -429,7 +507,7 @@ func (b *LocalFilesystemBackend) Edit(ctx context.Context, req *filesystem.EditR
 	} else {
 		newContent = strings.Replace(content, req.OldString, req.NewString, 1)
 	}
-	if err := os.WriteFile(target, []byte(newContent), 0o644); err != nil {
+	if err := b.writeFile(target, []byte(newContent)); err != nil {
 		return fmt.Errorf("写入文件失败 %q: %w", req.FilePath, err)
 	}
 	return nil

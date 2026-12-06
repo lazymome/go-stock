@@ -14,15 +14,12 @@ import {
   GetFeishuBotStatus,
   UpdateConfig,
   UpdateAiConfigs,
-  CheckSponsorCode,
-  PromptPlazaRequest,
   GetVersionInfo,
 } from "../../wailsjs/go/main/App";
 import {NTag, NTooltip, NIcon, useMessage, useDialog} from "naive-ui";
 import {data, models} from "../../wailsjs/go/models";
 import {EventsEmit} from "../../wailsjs/runtime";
 import {HelpCircleFilledIcon, HelpIcon} from "tdesign-icons-vue-next";
-import PlazaAuthModal from './plazaAuthModal.vue'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -52,60 +49,6 @@ GetVersionInfo().then(result => {
 }).catch(err => {
   console.error("GetVersionInfo error:", err)
 })
-
-// ===== 账号（与「提示词广场」共用同一套账号与 token） =====
-const plazaToken = ref(localStorage.getItem('promptPlazaToken') || '')
-const plazaUser = ref(null)
-const plazaUserLoading = ref(false)
-const plazaAuth = reactive({show: false, tab: 'login'})
-
-function openPlazaAuth(tab) {
-  plazaAuth.tab = tab || 'login'
-  plazaAuth.show = true
-}
-
-// 拉取当前登录账号信息；token 失效时清除本地登录态，避免界面停留在「已登录」
-async function fetchPlazaUser() {
-  if (!plazaToken.value) {
-    plazaUser.value = null
-    return
-  }
-  plazaUserLoading.value = true
-  try {
-    const resp = await PromptPlazaRequest('GET', formValue.value.promptPlazaApiBase, '/user/me', null, '', plazaToken.value)
-    if (resp.code !== 0) {
-      throw new Error(resp.message || '获取账号信息失败')
-    }
-    plazaUser.value = resp.data
-  } catch (e) {
-    plazaToken.value = ''
-    plazaUser.value = null
-    localStorage.removeItem('promptPlazaToken')
-  } finally {
-    plazaUserLoading.value = false
-  }
-}
-
-function onPlazaLoggedIn(data) {
-  plazaToken.value = data?.token || localStorage.getItem('promptPlazaToken') || ''
-  plazaUser.value = data?.user || null
-  fetchPlazaUser()
-}
-
-function handlePlazaLogout() {
-  dialog.warning({
-    title: '提示',
-    content: '确定要退出登录吗？退出后将无法同步 VIP、分享提示词与技能。',
-    positiveText: '确定',
-    negativeText: '取消',
-    onPositiveClick: () => {
-      plazaToken.value = ''
-      plazaUser.value = null
-      localStorage.removeItem('promptPlazaToken')
-      message.success('已退出登录')
-    }
-  })
-}
 
 const formRef = ref(null)
 const formValue = ref({
@@ -384,7 +327,6 @@ onMounted(() => {
     promptTemplates.value = res
   })
 
-  fetchPlazaUser()
 })
 onBeforeUnmount(() => {
   message.destroyAll()
@@ -562,14 +504,6 @@ function saveConfig() {
     // 广场服务地址固定值（后端 UpdateConfig 也会强制覆盖），不写死域名
     promptPlazaApiBase: '',
   })
-
-  if (config.sponsorCode) {
-    CheckSponsorCode(config.sponsorCode).then(res => {
-      if (!res.code) {
-        message.warning(res.msg || '赞助码验证失败')
-      }
-    })
-  }
 
   return UpdateConfig(config).then(res => {
     if (res === '保存成功！') {
@@ -870,6 +804,7 @@ function importConfig() {
 
 
 window.onerror = function (event, source, lineno, colno, error) {
+  if (String(event || '').includes('ResizeObserver loop completed with undelivered notifications')) return true
   EventsEmit("frontendError", {
     page: "settings.vue",
     message: event,
@@ -1064,80 +999,6 @@ function deletePrompt(ID) {
               </n-tooltip>
             </n-form-item-gi>
 
-            <n-form-item-gi :span="24" path="sponsorCode" class="sponsor-code-item">
-              <div class="sponsor-code-box">
-                <div class="sponsor-code-label">
-                  <n-tag type="warning" size="small" :bordered="false" round>👑 VIP</n-tag>
-                  <span class="sponsor-code-label-text">赞助码</span>
-                  <span class="sponsor-code-label-sub">填写后激活 VIP 高级功能</span>
-                </div>
-                <n-input-group>
-                  <n-input size="large" :show-count="true" class="sponsor-code-input"
-                           placeholder="💎 联系作者QQ或微信获取赞助码，激活VIP功能"
-                           v-model:value="formValue.sponsorCode">
-                  </n-input>
-                  <n-button size="large" type="warning" strong
-                            @click="CheckSponsorCode(formValue.sponsorCode).then((res) => {message.warning(res.msg)})">立即验证
-                  </n-button>
-                  <n-popover trigger="hover" placement="top">
-                    <template #trigger>
-                      <n-icon color="#f0a020" size="22">
-                        <HelpCircleFilledIcon />
-                      </n-icon>
-                    </template>
-                    <n-gradient-text :type="'warning'">
-                      <div style="max-width: 400px;text-align: left">
-                        赞助码获取方式：<br>
-                        联系作者获取赞助码，激活VIP功能<br>
-                        享受更多高级功能和优先支持
-                      </div>
-                    </n-gradient-text>
-                  </n-popover>
-                </n-input-group>
-              </div>
-            </n-form-item-gi>
-
-            <n-form-item-gi :span="11" label="提示词广场地址：" path="promptPlazaApiBase">
-              <n-input type="text" v-model:value="formValue.promptPlazaApiBase" disabled/>
-              <n-tooltip placement="top">
-                <template #trigger>
-                  <n-icon color="#0e7a0d" size="20">
-                    <HelpCircleFilledIcon />
-                  </n-icon>
-                </template>
-                <template #default>
-                  <n-gradient-text :type="'warning'">
-                  <div style="max-width: 400px;text-align: left">
-                    提示词广场服务接口地址（固定配置，不可修改）
-                  </div>
-                  </n-gradient-text>
-                </template>
-              </n-tooltip>
-            </n-form-item-gi>
-
-            <n-form-item-gi :span="24" class="plaza-account-item">
-              <div class="plaza-account-box">
-                <div class="plaza-account-label">
-                  <n-tag type="info" size="small" :bordered="false" round>👤 账号</n-tag>
-                  <span class="plaza-account-label-text">登录 / 注册</span>
-                  <span class="plaza-account-label-sub">与「提示词广场」共用同一账号，登录后可同步 VIP、分享与订阅提示词、技能</span>
-                </div>
-                <!-- 已登录：账号信息与退出入口 -->
-                <n-flex v-if="plazaToken" align="center" :size="10" style="flex-wrap: wrap">
-                  <n-text strong style="font-size: 14px">{{ plazaUser?.nickname || plazaUser?.username || '已登录' }}</n-text>
-                  <n-tag v-if="plazaUser?.vipLevel > 0" type="warning" size="small" :bordered="false" round>VIP{{ plazaUser.vipLevel }}</n-tag>
-                  <n-text v-if="plazaUser?.email" depth="3" style="font-size: 12px">{{ plazaUser.email }}</n-text>
-                  <n-button size="small" quaternary :loading="plazaUserLoading" @click="fetchPlazaUser">刷新</n-button>
-                  <n-button size="small" type="error" ghost @click="handlePlazaLogout">退出登录</n-button>
-                </n-flex>
-                <!-- 未登录：登录 / 注册入口 -->
-                <n-flex v-else align="center" :size="10" style="flex-wrap: wrap">
-                  <n-button type="primary" @click="openPlazaAuth('login')">登录</n-button>
-                  <n-button @click="openPlazaAuth('register')">注册</n-button>
-                  <n-text depth="3" style="font-size: 12px">注册需邮箱验证码；忘记密码可通过绑定邮箱找回</n-text>
-                </n-flex>
-              </div>
-            </n-form-item-gi>
           </n-grid>
         </n-card>
 
@@ -1692,13 +1553,6 @@ function deletePrompt(ID) {
     </n-card>
   </n-modal>
 
-  <!-- 登录/注册/忘记密码：与「提示词广场」共用同一组件与账号 -->
-  <PlazaAuthModal
-    v-model:show="plazaAuth.show"
-    v-model:tab="plazaAuth.tab"
-    :api-base="formValue.promptPlazaApiBase"
-    @logged-in="onPlazaLoggedIn"
-  />
 </template>
 
 <style scoped>

@@ -95,6 +95,30 @@ func TestDeepAgentVisionEndToEnd(t *testing.T) {
 	if len(bodies) == 0 {
 		t.Fatal("no request captured")
 	}
+	// Deferred script analysis must not publish generic host/container file or
+	// execution tools. Planning remains usable without an installed runtime.
+	planningFound := false
+	for _, body := range bodies {
+		var request struct {
+			Tools []struct {
+				Function struct{ Name string } `json:"function"`
+			} `json:"tools"`
+		}
+		if err := json.Unmarshal([]byte(body), &request); err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range request.Tools {
+			switch entry.Function.Name {
+			case "execute", "ls", "read_file", "write_file", "edit_file", "glob", "grep":
+				t.Fatalf("deferred script tool leaked into DeepAgents: %s", entry.Function.Name)
+			case "write_todos":
+				planningFound = true
+			}
+		}
+	}
+	if !planningFound {
+		t.Fatal("DeepAgents planning tool was removed with script analysis")
+	}
 	// 检查所有发出的请求中至少有一个包含 image_url 内容块
 	for _, b := range bodies {
 		if strings.Contains(b, `"image_url"`) && strings.Contains(b, u) {

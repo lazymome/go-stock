@@ -6,6 +6,7 @@ import {context} from '../models';
 import {agent} from '../models';
 import {main} from '../models';
 import {lo} from '../models';
+import {sandbox} from '../models';
 
 export function AbortChatWithAgent():Promise<void>;
 
@@ -53,15 +54,11 @@ export function ChatWithAgent(arg1:string,arg2:number,arg3:any,arg4:boolean,arg5
 
 export function ChatWithAgentKBQA(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
-export function CheckDeviceBinding(arg1:string,arg2:string):Promise<Record<string, any>>;
-
 export function CheckFrequentTrading(arg1:string):Promise<Record<string, any>>;
-
-export function CheckSponsorCode(arg1:string):Promise<Record<string, any>>;
 
 export function CheckStockBaseInfo(arg1:context.Context):Promise<void>;
 
-export function CheckUpdate(arg1:number):Promise<void>;
+export function CleanupSandbox():Promise<void>;
 
 export function ClearAgentFeedback():Promise<void>;
 
@@ -156,6 +153,8 @@ export function EnableSkill(arg1:number,arg2:boolean):Promise<string>;
 export function ExecuteCronTaskNow(arg1:number):Promise<string>;
 
 export function ExportConfig():Promise<string>;
+
+export function ExportSandboxArtifact(arg1:string,arg2:string):Promise<string>;
 
 export function ExportSessionMarkdown(arg1:string,arg2:string):Promise<string>;
 
@@ -303,8 +302,6 @@ export function GetDailyReviewByDate(arg1:string):Promise<models.DailyReview>;
 
 export function GetDailyReviewList(arg1:number,arg2:number):Promise<models.DailyReviewPageData>;
 
-export function GetEffectiveSponsorVip():Promise<Record<string, any>>;
-
 export function GetExchangeAnnouncements(arg1:string,arg2:string,arg3:number):Promise<Array<data.ExchangeAnnouncement>>;
 
 export function GetFeishuBotStatus():Promise<string>;
@@ -389,13 +386,15 @@ export function GetMCPServerList(arg1:models.MCPServerQuery):Promise<models.MCPS
 
 export function GetMCPToolsByServerID(arg1:number):Promise<Array<models.MCPServerTool>>;
 
-export function GetMachineId():Promise<string>;
+export function GetMarketCloudSnapshot(arg1:string):Promise<data.MarketCloudSnapshot>;
 
 export function GetMarketEmotion():Promise<data.MarketEmotion>;
 
 export function GetMarketSignalScanStatus():Promise<data.MarketSignalScanProgress>;
 
 export function GetMarketStatisticByDate(arg1:string):Promise<Array<models.MarketStatistic>>;
+
+export function GetMarketTurnoverStats():Promise<data.MarketTurnoverStats>;
 
 export function GetMassBacktestStatus():Promise<data.MassBacktestProgress>;
 
@@ -469,6 +468,8 @@ export function GetRecentDaysMarketStatistic(arg1:number):Promise<Array<models.M
 
 export function GetRecommendBacktestStats(arg1:number):Promise<agent.BacktestStats>;
 
+export function GetSandboxStatus():Promise<sandbox.Status>;
+
 export function GetSectorAnchors(arg1:string):Promise<Array<data.SectorAnchor>>;
 
 export function GetSignalRecordPage(arg1:models.SignalRecordQuery):Promise<models.SignalRecordPageData>;
@@ -482,8 +483,6 @@ export function GetSignalTradePage(arg1:models.SignalTradeQuery):Promise<models.
 export function GetSkillByID(arg1:number):Promise<models.Skill>;
 
 export function GetSkillList(arg1:models.SkillQuery):Promise<models.SkillPageResp>;
-
-export function GetSponsorInfo():Promise<Record<string, any>>;
 
 export function GetStockBoardInfoList():Promise<Array<data.StockBoardInfo>>;
 
@@ -516,6 +515,7 @@ export function GetStockMoneyTrendByDay(arg1:string,arg2:number):Promise<Array<R
 export function GetStockRealTimePrice(arg1:string):Promise<Record<string, any>>;
 
 export function GetStocksRealtimeQuotes(arg1:Array<string>):Promise<Array<main.StockRealtimeQuote>>;
+export function GetStocksRealtimeQuoteBatch(arg1:Array<string>):Promise<main.StockRealtimeQuoteBatch>;
 
 export function GetStoredPolicyNews(arg1:string,arg2:string,arg3:number,arg4:number):Promise<any>;
 
@@ -589,6 +589,8 @@ export function HotStock(arg1:string):Promise<any>;
 
 export function HotTopic(arg1:number):Promise<Array<any>>;
 
+export function ImportSandboxFiles():Promise<Array<string>>;
+
 export function ImportSkillFromBase64(arg1:string):Promise<string>;
 
 export function ImportSkillPackage():Promise<string>;
@@ -639,6 +641,10 @@ export function ListRecommendBacktestBySkill(arg1:number,arg2:number,arg3:string
 
 export function ListRecommendBacktestByTemplate(arg1:number,arg2:number,arg3:number,arg4:number):Promise<agent.BacktestPageData>;
 
+export function ListSandboxArtifacts():Promise<Array<main.SandboxArtifact>>;
+
+export function ListSandboxInputs():Promise<Array<string>>;
+
 export function ListSkillFiles(arg1:string):Promise<Array<main.SkillFileInfo>>;
 
 export function LongTigerRank(arg1:string):Promise<any>;
@@ -656,8 +662,6 @@ export function PackSkillToBase64(arg1:string):Promise<Record<string, any>>;
 export function PickKBFilePath():Promise<string>;
 
 export function PickKBFilePaths():Promise<Array<string>>;
-
-export function PromptPlazaRequest(arg1:string,arg2:string,arg3:string,arg4:Record<string, any>,arg5:string,arg6:string):Promise<Record<string, any>>;
 
 export function QuitApp():Promise<void>;
 
@@ -677,6 +681,8 @@ export function RemoveConcept(arg1:number):Promise<string>;
 
 export function RemoveGroup(arg1:number):Promise<string>;
 
+export function RemoveSandboxInput(arg1:string):Promise<void>;
+
 export function RemoveStockConcept(arg1:string,arg2:string,arg3:number):Promise<string>;
 
 export function RemoveStockGroup(arg1:string,arg2:string,arg3:number):Promise<string>;
@@ -686,8 +692,6 @@ export function RenameAiAssistantSession(arg1:string,arg2:string):Promise<void>;
 export function ResetHotMoneySeats():Promise<void>;
 
 export function RestartApp():Promise<void>;
-
-export function RestartAsAdmin():Promise<void>;
 
 export function RevokeOKXOrder(arg1:string,arg2:string):Promise<data.OKXPlaceOrderResult>;
 
@@ -714,6 +718,8 @@ export function SaveHotMoneySeats(arg1:data.HotMoneySeatFile):Promise<void>;
 export function SaveImage(arg1:string,arg2:string):Promise<string>;
 
 export function SaveKeyDepartments(arg1:Array<string>):Promise<string>;
+
+export function SaveSandboxConfig(arg1:sandbox.Config):Promise<void>;
 
 export function SaveSignalRecords(arg1:Array<models.SignalRecord>):Promise<string>;
 
@@ -768,10 +774,6 @@ export function SetStockSort(arg1:number,arg2:string):Promise<void>;
 export function SetTradingPrice(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<string>;
 
 export function SetUserProfileEnabled(arg1:boolean):Promise<void>;
-
-export function ShareAnalysis(arg1:string,arg2:string):Promise<string>;
-
-export function ShareText(arg1:string,arg2:string):Promise<string>;
 
 export function ShowFromTray():Promise<void>;
 

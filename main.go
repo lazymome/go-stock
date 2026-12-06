@@ -99,13 +99,13 @@ func main() {
 	// 数据目录不再依赖进程工作目录：macOS 双击 .app 启动时 cwd 为只读的 "/"
 	checkDir(apppath.DataDir())
 	machineid.Init(BuildKey)
-	data.SponsorDecryptKeyHex = BuildKey
 	data.SetAppIcon(icon)
 	db.Init("")
-	go func() {
-		AutoMigrate()
-		data.InitAnalyzeSentiment()
-	}()
+	// Wails OnStartup and the first frontend bridge calls can run immediately after
+	// wails.Run starts. Finish schema migration first so GetSettingConfig and other
+	// startup queries never race table creation on a fresh local profile.
+	AutoMigrate()
+	go data.InitAnalyzeSentiment()
 	// 每笔持仓止盈止损监控守护协程（幂等；未开启开关时空转，10 秒一次仅读配置）
 	// 定制版本（-tags custom）不含 OKX/合约功能，不启动该守护
 	if !CustomBuild {
@@ -186,8 +186,8 @@ func main() {
 
 	// 若用户尚未调整过窗口或记录为 0，则按屏幕比例给一个合适默认值
 	if appWidth <= 0 || appHeight <= 0 {
-		appWidth = width * 5 / 10
-		appHeight = height * 5 / 10
+		appWidth = width * 8 / 10
+		appHeight = height * 8 / 10
 	}
 	log.SugaredLogger.Info("screen resolution: " + convertor.ToString(width) + "x" + convertor.ToString(height))
 	log.SugaredLogger.Info("window size: " + convertor.ToString(appWidth) + "x" + convertor.ToString(appHeight))
@@ -240,7 +240,7 @@ func main() {
 			WindowIsTranslucent:  false,
 			DisableWindowIcon:    false,
 			// DisableFramelessWindowDecorations: false,
-			WebviewUserDataPath: "",
+			WebviewUserDataPath: strings.TrimSpace(os.Getenv("GO_STOCK_WEBVIEW_USER_DATA_DIR")),
 		},
 		// Mac platform specific options
 		Mac: &mac.Options{
@@ -521,14 +521,6 @@ func initStockData(ctx context.Context) {
 func checkDir(dir string) {
 	if err := os.MkdirAll(dir, os.ModePerm); err != nil {
 		log.SugaredLogger.Errorf("create dir %s failed: %v", dir, err)
-	}
-	if BuildKey == "" {
-		// 正式密钥只经 ldflags（-X main.BuildKey=...）注入，不落仓库；缺失时只能用占位密钥，
-		// 此时赞助码必然校验失败（历史上表现为"Windows 能验证、mac 不能"，因为 mac 走 CI）。
-		// 这里显式告警，避免发布出一个赞助码不可用的包。
-		BuildKey = data.DefaultSponsorAESKeyHex
-		log.SugaredLogger.Warnf("BuildKey 未注入，已回退到占位密钥，赞助码校验将失败；" +
-			"正式发布请使用 -ldflags \"-X main.BuildKey=...\" 构建")
 	}
 }
 

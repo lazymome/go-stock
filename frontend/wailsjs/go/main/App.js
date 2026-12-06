@@ -94,24 +94,16 @@ export function ChatWithAgentKBQA(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ChatWithAgentKBQA'](arg1, arg2, arg3, arg4);
 }
 
-export function CheckDeviceBinding(arg1, arg2) {
-  return window['go']['main']['App']['CheckDeviceBinding'](arg1, arg2);
-}
-
 export function CheckFrequentTrading(arg1) {
   return window['go']['main']['App']['CheckFrequentTrading'](arg1);
-}
-
-export function CheckSponsorCode(arg1) {
-  return window['go']['main']['App']['CheckSponsorCode'](arg1);
 }
 
 export function CheckStockBaseInfo(arg1) {
   return window['go']['main']['App']['CheckStockBaseInfo'](arg1);
 }
 
-export function CheckUpdate(arg1) {
-  return window['go']['main']['App']['CheckUpdate'](arg1);
+export function CleanupSandbox() {
+  return window['go']['main']['App']['CleanupSandbox']();
 }
 
 export function ClearAgentFeedback() {
@@ -300,6 +292,10 @@ export function ExecuteCronTaskNow(arg1) {
 
 export function ExportConfig() {
   return window['go']['main']['App']['ExportConfig']();
+}
+
+export function ExportSandboxArtifact(arg1, arg2) {
+  return window['go']['main']['App']['ExportSandboxArtifact'](arg1, arg2);
 }
 
 export function ExportSessionMarkdown(arg1, arg2) {
@@ -594,10 +590,6 @@ export function GetDailyReviewList(arg1, arg2) {
   return window['go']['main']['App']['GetDailyReviewList'](arg1, arg2);
 }
 
-export function GetEffectiveSponsorVip() {
-  return window['go']['main']['App']['GetEffectiveSponsorVip']();
-}
-
 export function GetExchangeAnnouncements(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetExchangeAnnouncements'](arg1, arg2, arg3);
 }
@@ -766,8 +758,8 @@ export function GetMCPToolsByServerID(arg1) {
   return window['go']['main']['App']['GetMCPToolsByServerID'](arg1);
 }
 
-export function GetMachineId() {
-  return window['go']['main']['App']['GetMachineId']();
+export function GetMarketCloudSnapshot(arg1) {
+  return window['go']['main']['App']['GetMarketCloudSnapshot'](arg1);
 }
 
 export function GetMarketEmotion() {
@@ -780,6 +772,10 @@ export function GetMarketSignalScanStatus() {
 
 export function GetMarketStatisticByDate(arg1) {
   return window['go']['main']['App']['GetMarketStatisticByDate'](arg1);
+}
+
+export function GetMarketTurnoverStats() {
+  return window['go']['main']['App']['GetMarketTurnoverStats']();
 }
 
 export function GetMassBacktestStatus() {
@@ -926,6 +922,10 @@ export function GetRecommendBacktestStats(arg1) {
   return window['go']['main']['App']['GetRecommendBacktestStats'](arg1);
 }
 
+export function GetSandboxStatus() {
+  return window['go']['main']['App']['GetSandboxStatus']();
+}
+
 export function GetSectorAnchors(arg1) {
   return window['go']['main']['App']['GetSectorAnchors'](arg1);
 }
@@ -952,10 +952,6 @@ export function GetSkillByID(arg1) {
 
 export function GetSkillList(arg1) {
   return window['go']['main']['App']['GetSkillList'](arg1);
-}
-
-export function GetSponsorInfo() {
-  return window['go']['main']['App']['GetSponsorInfo']();
 }
 
 export function GetStockBoardInfoList() {
@@ -1020,6 +1016,10 @@ export function GetStockRealTimePrice(arg1) {
 
 export function GetStocksRealtimeQuotes(arg1) {
   return window['go']['main']['App']['GetStocksRealtimeQuotes'](arg1);
+}
+
+export function GetStocksRealtimeQuoteBatch(arg1) {
+  return window['go']['main']['App']['GetStocksRealtimeQuoteBatch'](arg1);
 }
 
 export function GetStoredPolicyNews(arg1, arg2, arg3, arg4) {
@@ -1166,6 +1166,10 @@ export function HotTopic(arg1) {
   return window['go']['main']['App']['HotTopic'](arg1);
 }
 
+export function ImportSandboxFiles() {
+  return window['go']['main']['App']['ImportSandboxFiles']();
+}
+
 export function ImportSkillFromBase64(arg1) {
   return window['go']['main']['App']['ImportSkillFromBase64'](arg1);
 }
@@ -1266,6 +1270,14 @@ export function ListRecommendBacktestByTemplate(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ListRecommendBacktestByTemplate'](arg1, arg2, arg3, arg4);
 }
 
+export function ListSandboxArtifacts() {
+  return window['go']['main']['App']['ListSandboxArtifacts']();
+}
+
+export function ListSandboxInputs() {
+  return window['go']['main']['App']['ListSandboxInputs']();
+}
+
 export function ListSkillFiles(arg1) {
   return window['go']['main']['App']['ListSkillFiles'](arg1);
 }
@@ -1300,10 +1312,6 @@ export function PickKBFilePath() {
 
 export function PickKBFilePaths() {
   return window['go']['main']['App']['PickKBFilePaths']();
-}
-
-export function PromptPlazaRequest(arg1, arg2, arg3, arg4, arg5, arg6) {
-  return window['go']['main']['App']['PromptPlazaRequest'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function QuitApp() {
@@ -1342,6 +1350,10 @@ export function RemoveGroup(arg1) {
   return window['go']['main']['App']['RemoveGroup'](arg1);
 }
 
+export function RemoveSandboxInput(arg1) {
+  return window['go']['main']['App']['RemoveSandboxInput'](arg1);
+}
+
 export function RemoveStockConcept(arg1, arg2, arg3) {
   return window['go']['main']['App']['RemoveStockConcept'](arg1, arg2, arg3);
 }
@@ -1360,10 +1372,6 @@ export function ResetHotMoneySeats() {
 
 export function RestartApp() {
   return window['go']['main']['App']['RestartApp']();
-}
-
-export function RestartAsAdmin() {
-  return window['go']['main']['App']['RestartAsAdmin']();
 }
 
 export function RevokeOKXOrder(arg1, arg2) {
@@ -1416,6 +1424,10 @@ export function SaveImage(arg1, arg2) {
 
 export function SaveKeyDepartments(arg1) {
   return window['go']['main']['App']['SaveKeyDepartments'](arg1);
+}
+
+export function SaveSandboxConfig(arg1) {
+  return window['go']['main']['App']['SaveSandboxConfig'](arg1);
 }
 
 export function SaveSignalRecords(arg1) {
@@ -1524,14 +1536,6 @@ export function SetTradingPrice(arg1, arg2, arg3, arg4, arg5) {
 
 export function SetUserProfileEnabled(arg1) {
   return window['go']['main']['App']['SetUserProfileEnabled'](arg1);
-}
-
-export function ShareAnalysis(arg1, arg2) {
-  return window['go']['main']['App']['ShareAnalysis'](arg1, arg2);
-}
-
-export function ShareText(arg1, arg2) {
-  return window['go']['main']['App']['ShareText'](arg1, arg2);
 }
 
 export function ShowFromTray() {

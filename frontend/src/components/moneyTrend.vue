@@ -1,7 +1,32 @@
 <script setup lang="ts">
 import {onMounted, ref} from "vue";
 import {GetStockMoneyTrendByDay} from "../../wailsjs/go/main/App";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts} from "echarts/core";
+import {BarChart, LineChart} from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+} from "echarts/components";
+import {CanvasRenderer} from "echarts/renderers";
+
+useECharts([
+  BarChart, LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  CanvasRenderer,
+]);
 
 const {code, name, darkTheme, days, chartHeight} = defineProps({
   code: {
@@ -35,7 +60,7 @@ onMounted(
 const handleLine = (code, days) => {
   GetStockMoneyTrendByDay(code, days).then(result => {
     //console.log("GetStockMoneyTrendByDay", result)
-    const chart = echarts.init(LineChartRef.value);
+    const chart = initEChart(LineChartRef.value);
     const categoryData = [];
     const netamount_values = [];
     const r0_net_values = [];

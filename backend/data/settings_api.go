@@ -5,33 +5,11 @@ import (
 	"errors"
 	"go-stock/backend/db"
 	"go-stock/backend/logger"
-	"strings"
 	"time"
 
 	"github.com/samber/lo"
 	"gorm.io/gorm"
 )
-
-// DefaultPromptPlazaApiBase 广场服务默认接口域名（定制版不允许修改）。
-// 提示词/技能广场、分析报告分享等所有客户端↔服务端交互统一走此地址。
-const DefaultPromptPlazaApiBase = "https://proxy.sparkmemory.top/api"
-
-// PromptPlazaApiFallbacks 广场服务回退地址：默认地址网络层不可用（超时/连接失败）时按顺序回退。
-var PromptPlazaApiFallbacks = []string{
-	"https://go-stock.sparkmemory.top/api",
-	"https://stock.sparkmemory.top/api",
-}
-
-// PromptPlazaApiBases 返回广场请求的候选地址列表：默认地址优先，其余按顺序兜底。
-// primary 为配置值（定制版固定等于默认地址），为空时忽略；重复地址去重，避免重复请求。
-func PromptPlazaApiBases(primary string) []string {
-	bases := []string{DefaultPromptPlazaApiBase}
-	if primary = strings.TrimSpace(primary); primary != "" {
-		bases = append(bases, primary)
-	}
-	bases = append(bases, PromptPlazaApiFallbacks...)
-	return lo.Uniq(bases)
-}
 
 type Settings struct {
 	gorm.Model
@@ -404,6 +382,11 @@ func UpdateConfig(s *SettingConfig) string {
 	if s.Settings == nil {
 		return "保存失败: 配置数据为空"
 	}
+	// Historical exports may still contain removed distribution/account fields.
+	s.CheckUpdate = false
+	s.UpdateChannel = ""
+	s.SponsorCode = ""
+	s.PromptPlazaApiBase = ""
 	count := int64(0)
 	db.Dao.Model(&Settings{}).Count(&count)
 	if count > 0 {
@@ -429,8 +412,8 @@ func UpdateConfig(s *SettingConfig) string {
 			"open_ai_enable":                s.OpenAiEnable,
 			"tushare_token":                 s.TushareToken,
 			"prompt":                        s.Prompt,
-			"check_update":                  s.CheckUpdate,
-			"update_channel":                s.UpdateChannel,
+			"check_update":                  false,
+			"update_channel":                "",
 			"question_template":             s.QuestionTemplate,
 			"crawl_time_out":                s.CrawlTimeOut,
 			"k_days":                        s.KDays,
@@ -441,7 +424,7 @@ func UpdateConfig(s *SettingConfig) string {
 			"enable_fund":                   s.EnableFund,
 			"enable_push_news":              s.EnablePushNews,
 			"enable_only_push_red_news":     s.EnableOnlyPushRedNews,
-			"sponsor_code":                  s.SponsorCode,
+			"sponsor_code":                  "",
 			"http_proxy":                    s.HttpProxy,
 			"http_proxy_enabled":            s.HttpProxyEnabled,
 			"http_proxy_mode":               s.HttpProxyMode,
@@ -500,7 +483,7 @@ func UpdateConfig(s *SettingConfig) string {
 			"deepseek_search_api_key":       s.DeepSeekSearchApiKey,
 			"window_width":                  s.WindowWidth,
 			"window_height":                 s.WindowHeight,
-			"prompt_plaza_api_base":         DefaultPromptPlazaApiBase, // 固定值，不信任提交内容
+			"prompt_plaza_api_base":         "", // 固定值，不信任提交内容
 			// 注意：long_term_memory_ai_config_id / profile_learn_ai_config_id 不在此更新。
 			// 主设置页（settings.vue）构造的表单不含这两个字段，提交时为零值，
 			// 若在此写库会把知识库页/画像页设置的绑定服务静默重置为 0（自动模式）。
@@ -668,8 +651,11 @@ func GetSettingConfig() *SettingConfig {
 	}
 	settings.EnableAgent = false
 	// 广场服务地址固定（定制版不可修改），无视 DB 历史值
-	settings.PromptPlazaApiBase = DefaultPromptPlazaApiBase
+	settings.PromptPlazaApiBase = ""
 
+	settings.CheckUpdate = false
+	settings.UpdateChannel = ""
+	settings.SponsorCode = ""
 	settingConfig.Settings = settings
 	settingConfig.AiConfigs = aiConfigs
 

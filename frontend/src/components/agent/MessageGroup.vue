@@ -220,12 +220,7 @@
                 </template>
                 导出MD
               </NButton>
-              <NButton quaternary size="tiny" class="msg-share-btn" :loading="shareLoading" @click="emit('share')">
-                <template #icon>
-                  <NIcon :component="ShareSocialOutline" />
-                </template>
-                分享
-              </NButton>
+
               <NButton
                 v-if="isLast && !isStreamLoad"
                 quaternary

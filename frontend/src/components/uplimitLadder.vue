@@ -71,6 +71,12 @@ function refreshQuotes() {
 watch(rawData, () => refreshQuotes())
 
 /** 最新价，无行情时显示 -- */
+function quoteMetaTitle(code) {
+  const q = quoteMap.value[quoteKey(code)]
+  if (!q) return '行情源待确认 · 接收时间不可用'
+  const receivedAt = q.receivedAt ? new Date(q.receivedAt).toLocaleString('zh-CN', { hour12: false }) : '时间不可用'
+  return `${q.source || '行情源待确认'} · 数据时间 ${q.time || '未提供'} · 接收于 ${receivedAt}`
+}
 function fmtQuotePrice(code) {
   const q = quoteMap.value[quoteKey(code)]
   if (!q || !q.price) return '--'
@@ -416,7 +422,7 @@ const plateTableMaxHeight = computed(() => Math.max(300, window.innerHeight * 0.
 const plateStockColumns = [
   {title: '代码', key: 'stock_code', width: 90, render: (row) => h(NText, {depth: 3, style: 'font-size:12px'}, () => row.stock_code)},
   {title: '名称', key: 'stock_name', width: 80, render: (row) => h(NText, {strong: true, style: 'cursor:pointer;color:#2080f0;text-decoration:underline;', onClick: () => showKline(row.stock_code, row.stock_name)}, () => row.stock_name)},
-  {title: '最新价', key: 'quote_price', width: 70, render: (row) => h(NText, {style: 'font-size:12px;font-weight:bold;color:' + quoteChangeColor(row.stock_code)}, () => fmtQuotePrice(row.stock_code))},
+  {title: '最新价', key: 'quote_price', width: 70, render: (row) => h(NText, {title: quoteMetaTitle(row.stock_code), style: 'font-size:12px;font-weight:bold;color:' + quoteChangeColor(row.stock_code)}, () => fmtQuotePrice(row.stock_code))},
   {title: '涨跌幅', key: 'quote_change_pct', width: 70, render: (row) => h(NText, {style: 'font-size:12px;font-weight:bold;color:' + quoteChangeColor(row.stock_code)}, () => fmtQuoteChangePct(row.stock_code))},
   {title: '类型', key: 'up_limit_type', width: 70, render: (row) => h(NTag, {color: {color: getTypeColor(row.up_limit_type), textColor: '#fff'}, size: 'tiny', round: true}, () => getTypeLabel(row.up_limit_type))},
   {title: '描述', key: 'up_limit_desc', width: 70, render: (row) => row.up_limit_desc ? h(NTag, {size: 'tiny', type: row.up_limit_keep_times >= 3 ? 'error' : 'default', round: true}, () => row.up_limit_desc) : ''},
@@ -523,7 +529,7 @@ async function showKline(code, name) {
                     <n-space align="center" :size="12" wrap>
                       <n-space align="center" :size="4">
                         <n-text depth="3" style="font-size:11px;">最新价</n-text>
-                        <n-text :style="'font-weight:bold;font-size:13px;color:' + quoteChangeColor(stock.stock_code)">{{ fmtQuotePrice(stock.stock_code) }}</n-text>
+                        <n-text :title="quoteMetaTitle(stock.stock_code)" :style="'font-weight:bold;font-size:13px;color:' + quoteChangeColor(stock.stock_code)">{{ fmtQuotePrice(stock.stock_code) }}</n-text>
                       </n-space>
                       <n-space align="center" :size="4">
                         <n-text depth="3" style="font-size:11px;">涨跌幅</n-text>

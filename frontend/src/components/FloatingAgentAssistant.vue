@@ -146,11 +146,7 @@
                     <NIcon :component="DownloadOutline" />
                   </template>
                 </NButton>
-                <NButton quaternary circle size="small" title="分享到社区" :loading="shareLoading" @click="shareAiToCommunity">
-                  <template #icon>
-                    <NIcon :component="ShareSocialOutline" />
-                  </template>
-                </NButton>
+
                 <NButton quaternary circle size="small" title="关闭" @click="closePanel">
                   <template #icon>
                     <NIcon :component="CloseOutline" />
@@ -181,7 +177,6 @@
                   :expanded="isGroupExpanded(groupIndex)"
                   :reasoning-map="reasoningExpandedMap"
                   :export-loading="exportImageKey === String(group.assistantIndex)"
-                  :share-loading="shareLoading"
                   :conclusion-only="conclusionOnly"
                   :model-options="aiConfigOptions"
                   :current-model-id="aiConfigId"
@@ -193,7 +188,6 @@
                   @open-feedback="openFeedbackDialog(group)"
                   @export-image="(evt) => exportAiReplyImage(group.assistantIndex, evt)"
                   @export-md="exportGroupMarkdown(group)"
-                  @share="shareAiContent(group.assistantMsg)"
                   @regenerate="regenerateMessage(group)"
                   @regenerate-with-model="(mid) => regenerateMessage(group, mid)"
                   @open-report="openReportModal(group)"
@@ -543,23 +537,9 @@ import {
   EyeOffOutline,
   DownloadOutline
 } from '@vicons/ionicons5'
-import {
-  ListFilesystemSkills,
-  GetAiConfigs,
-  GetConfig,
-  GetFollowList,
-  GetPromptTemplates,
-  GetEffectiveSponsorVip,
-  SearchStock,
-  ShareText,
-  SaveImage,
-  SubmitAgentFeedback,
-  UploadImageToImageBed,
-  ExportSessionMarkdown
-} from '../../wailsjs/go/main/App'
+import { ListFilesystemSkills, GetAiConfigs, GetConfig, GetFollowList, GetPromptTemplates, SearchStock, SaveImage, SubmitAgentFeedback, UploadImageToImageBed, ExportSessionMarkdown } from "../../wailsjs/go/main/App";
 import { models } from '../../wailsjs/go/models'
 import { EventsOff, EventsOn } from '../../wailsjs/runtime'
-import html2canvas from 'html2canvas'
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/preview.css'
 import StockLightweightKlineChart from './StockLightweightKlineChart.vue'
@@ -880,11 +860,6 @@ function showHint(text) {
   if (hintTimer) clearTimeout(hintTimer)
   hintTimer = setTimeout(() => { hintVisible.value = false }, 3000)
 }
-const vipLevel = ref(0)
-/** 赞助码未生效原因，用于向用户解释为什么 VIP2 权益仍被拦截 */
-const vipReason = ref('')
-/** 在途的 VIP 校验请求：并发调用共享同一个 Promise，避免其中一次提前返回读到 vipLevel=0 */
-let vipInflight = null
 
 // 有任一会话在后台运行且面板未打开时，边角触发按钮显示忙碌角标
 const hasBackgroundTask = computed(() =>
@@ -1362,26 +1337,6 @@ function submitFeedbackSkip() {
   if (group) submitFeedback(group, -1, '')
 }
 
-function shareTextToCommunity(text, title) {
-  if (shareLoading.value) return
-  shareLoading.value = true
-  shareTipText.value = '正在分享到社区...'
-  shareTipVisible.value = true
-  // title 传用户提问；后端优先从正文提取标题，提取不到时用 title 兜底
-  ShareText(text, title || '')
-    .then((msg) => {
-      shareTipText.value = msg
-      shareTipVisible.value = true
-    })
-    .catch((err) => {
-      shareTipText.value = '分享失败: ' + (err?.message ?? err)
-      shareTipVisible.value = true
-    })
-    .finally(() => {
-      shareLoading.value = false
-    })
-}
-
 function findPrecedingUserQuestion(assistantMsg) {
   if (!assistantMsg) return ''
   const idx = messages.value.indexOf(assistantMsg)
@@ -1394,17 +1349,6 @@ function findPrecedingUserQuestion(assistantMsg) {
     }
   }
   return ''
-}
-
-function shareAiContent(msg) {
-  const text = (msg?.content ?? '').trim()
-  if (!text) {
-    shareTipText.value = '暂无可分享的 AI 正文内容'
-    shareTipVisible.value = true
-    return
-  }
-  // title 传该回复对应的用户提问，后端提取不到标题时用它兜底
-  shareTextToCommunity(text, findPrecedingUserQuestion(msg))
 }
 
 function getLastAssistantContent() {
@@ -1427,17 +1371,6 @@ function getLastUserQuestion() {
     }
   }
   return ''
-}
-
-function shareAiToCommunity() {
-  const text = getLastAssistantContent()
-  if (!text) {
-    shareTipText.value = '暂无可分享的 AI 回复内容'
-    shareTipVisible.value = true
-    return
-  }
-  // title 传最近的用户提问，后端提取不到标题时用它兜底
-  shareTextToCommunity(text, getLastUserQuestion())
 }
 
 async function exportAiReplyImage(assistantIndex, evt) {
@@ -1485,6 +1418,7 @@ async function exportAiReplyImage(assistantIndex, evt) {
     target.style.overflow = 'visible'
     target.style.overflowY = 'visible'
     await nextTick()
+    const { default: html2canvas } = await import('html2canvas')
     const canvas = await html2canvas(target, {
       useCORS: true,
       scale: 2,
@@ -1590,31 +1524,6 @@ function closePanel() {
   panelVisible.value = false
 }
 
-async function ensureVipInfo() {
-  // 注意：不能缓存结果。改用 GetEffectiveSponsorVip（后端每次同步本地解密并判断有效期，无网络 IO），
-  // 旧方案读 GetSponsorInfo 依赖启动后台 goroutine（CheckUpdate）异步填充 SponsorInfo，
-  // 启动早期预加载会读到空值并把 vipLevel=0 固化，导致 VIP2 用户被误拦。
-  // 并发调用必须等待同一个在途请求，不能直接 return：否则调用方会在 vipLevel 仍为 0 时继续判断，误拦 VIP2 用户
-  if (vipInflight) return vipInflight
-  vipInflight = (async () => {
-    try {
-      const res = await GetEffectiveSponsorVip()
-      const lvl = Number(res?.vipLevel ?? 0)
-      const active = !!res?.active
-      vipLevel.value = active && !Number.isNaN(lvl) ? lvl : 0
-      vipReason.value = active ? '' : String(res?.reason ?? '')
-    } catch (_) {
-      vipLevel.value = 0
-      vipReason.value = ''
-    }
-  })()
-  try {
-    await vipInflight
-  } finally {
-    vipInflight = null
-  }
-}
-
 /**
  * 触发条拖拽：按住左键可任意拖动，拖离边缘变悬浮圆球，松手靠近左/右边缘
  * 吸附并恢复贴边竖条原型；位置持久化，重启恢复。
@@ -1640,13 +1549,8 @@ function onTriggerClick() {
 async function togglePanel() {
   if (!panelVisible.value) {
     // 每次打开前重新校验（后端为同步本地解密，微秒级，不影响打开速度）
-    await ensureVipInfo()
-    if ((vipLevel.value ?? 0) < 2) {
-      message.warning(vipReason.value
-        ? `go-stock AI Agent 助手需要 VIP2 及以上有效赞助：${vipReason.value}`
-        : 'go-stock AI Agent 助手功能仅对 VIP2 及以上赞助用户开放，请前往关于页面查看赞助方式。')
-      return
-    }
+
+
     openPanel()
   } else {
     closePanel()
@@ -1697,7 +1601,6 @@ function sendMessage() {
   dispatchAgentMessage(text, images)
 }
 
-// ---- 快捷指令：预设高频问题，点击后走 sendMessage 完整链路（含 VIP 校验/技能标记） ----
 const quickPrompts = [
   { icon: '📊', label: '今日复盘', text: '帮我做今日A股复盘：大盘走势、领涨领跌板块、市场情绪和明日关注要点' },
   { icon: '⚡', label: '异动归因', text: '分析今天盘面异动板块的上涨原因和持续性' },
@@ -2168,7 +2071,7 @@ onMounted(() => {
   EventsOn('updateSettings', loadAiConfigs)
   // 全局快捷键：Esc 收起面板 / Ctrl+K 新建会话（仅面板打开时生效，见 onGlobalKeydown）
   document.addEventListener('keydown', onGlobalKeydown)
-  // 预加载技能列表，首次点击打开抽屉时无需等待（VIP 校验须在打开时实时获取，见 ensureVipInfo）
+
   loadSkills()
   loadHistory()
   loadAiConfigs()

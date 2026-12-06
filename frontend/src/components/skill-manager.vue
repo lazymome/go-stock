@@ -8,13 +8,6 @@
         导入技能包
       </n-button>
 
-      <n-button type="success" @click="showPlaza = true">
-        <template #icon>
-          <n-icon :component="CloudUploadOutline" />
-        </template>
-        技能广场
-      </n-button>
-
       <n-button @click="loadFsSkills">
         <template #icon>
           <n-icon :component="RefreshOutline" />
@@ -26,7 +19,7 @@
     <n-spin :show="loading">
       <n-empty
         v-if="!fsSkills.length && !loading"
-        description="暂无技能，点击“导入技能包”或前往“技能广场”获取"
+        description="暂无技能，请导入本地技能包"
         style="margin: 48px 0"
       />
       <div v-else class="skill-card-grid">
@@ -258,17 +251,6 @@
       </n-layout>
     </n-layout>
   </n-modal>
-  <!-- 技能广场：浏览/下载他人分享的技能，上传分享本地技能 -->
-  <n-modal
-    v-model:show="showPlaza"
-    preset="card"
-    title="技能广场"
-    style="width: 90%; max-width: 1300px; max-height: 88vh"
-  >
-    <n-scrollbar style="max-height: calc(88vh - 120px)">
-      <SkillPlaza @imported="loadFsSkills" />
-    </n-scrollbar>
-  </n-modal>
 
 </template>
 
@@ -280,9 +262,9 @@ import {
   NDescriptions, NDescriptionsItem, useMessage
 } from 'naive-ui'
 import { AddOutline, TrashOutline, CloudDownloadOutline, CloudUploadOutline, FolderOpenOutline, SaveOutline, RefreshOutline, CreateOutline } from '@vicons/ionicons5'
-import SkillPlaza from './skillPlaza.vue'
 import { MdEditor } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
+
 import { Codemirror } from 'vue-codemirror'
 import { python } from '@codemirror/lang-python'
 import { yaml } from '@codemirror/lang-yaml'
@@ -299,7 +281,7 @@ const loading = ref(false)
 const importing = ref(false)
 const fsSkills = ref([])
 const editorTheme = ref('light')
-const showPlaza = ref(false)
+
 
 // ==================== 文件系统技能列表（卡片展示） ====================
 // 技能详情：查看完整描述（卡片内描述截断为最多 3 行，点击打开详情弹窗）

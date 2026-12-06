@@ -4,7 +4,13 @@
 // 说明：Bitget 美股永续不提供多空持仓比，也无 OI 历史端点，故本面板不含多空比曲线与 OI 历史曲线。
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {GetBitgetFuturesDerivatives, GetBitgetFundingRateHistory} from "../../wailsjs/go/main/App";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts} from "echarts/core";
+import type {ECharts} from "echarts/core";
+import {BarChart} from "echarts/charts";
+import {GridComponent, TooltipComponent} from "echarts/components";
+import {CanvasRenderer} from "echarts/renderers";
+
+useECharts([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 const props = defineProps({
   symbol: {type: String, default: ''},
@@ -19,7 +25,7 @@ const errorMsg = ref('')
 const now = ref(Date.now())
 
 const fundingRef = ref<HTMLElement | null>(null)
-let fundingChart: echarts.ECharts | null = null
+let fundingChart: ECharts | null = null
 let clock: any = null
 
 function num(v: any): number {
@@ -105,7 +111,7 @@ function renderChart() {
   const rates = points.map((p: any) => num(p.fundingRate) * 100)
 
   if (fundingRef.value) {
-    if (!fundingChart) fundingChart = echarts.init(fundingRef.value)
+    if (!fundingChart) fundingChart = initEChart(fundingRef.value)
     fundingChart.setOption({
       ...baseGrid(),
       xAxis: {...baseGrid().xAxis, data: times},

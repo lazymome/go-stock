@@ -1,4 +1,8 @@
 <script setup>
+import TerminalShell from "./components/TerminalShell.vue"
+
+for (const key of ["promptPlazaToken", "promptPlazaUsername", "promptPlazaPassword", "promptPlazaUser"]) localStorage.removeItem(key)
+
 import {
   EventsEmit,
   EventsOff,
@@ -8,7 +12,7 @@ import {
   WindowUnfullscreen,
   WindowSetTitle
 } from '../wailsjs/runtime'
-import {h, onBeforeMount, onBeforeUnmount, onMounted, ref, watch} from "vue";
+import {defineAsyncComponent, h, onBeforeMount, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {RouterLink, useRoute, useRouter} from 'vue-router'
 import {createDiscreteApi,darkTheme,lightTheme , NIcon, NText,NButton,NProgress,dateZhCN,zhCN} from 'naive-ui'
 import {
@@ -29,18 +33,15 @@ import {
   StatsChartOutline, SwapHorizontalOutline,
   Wallet, WarningOutline, TimeOutline, SearchOutline, BookmarkOutline,
 } from '@vicons/ionicons5'
-import {AnalyzeSentiment, GetConfig, GetEffectiveSponsorVip, GetGroupList, GetVersionInfo, IsTradingTime, IsHKTradingTime, IsUSTradingTime, RestartApp} from "../wailsjs/go/main/App";
-import FloatingAiAssistant from "./components/FloatingAiAssistant.vue";
-import FloatingAgentAssistant from "./components/FloatingAgentAssistant.vue";
-import SignalMonitorPanel from "./components/SignalMonitorPanel.vue";
+import { AnalyzeSentiment, GetConfig, GetGroupList, GetVersionInfo, IsTradingTime, IsHKTradingTime, IsUSTradingTime, UpdateConfig } from "../wailsjs/go/main/App";
 import {Dragon, Fire, FirefoxBrowser, Gripfire, Robot} from "@vicons/fa";
 import {Prompt, ReportAnalytics, ReportMoney, ReportSearch, TrendingUp} from "@vicons/tabler";
 import {LocalFireDepartmentRound} from "@vicons/material";
 import {AppsList20Regular, BoxSearch20Regular,SlideHide24Filled, CommentNote20Filled} from "@vicons/fluent";
 import {FireFilled, MoneyCollectOutlined, NotificationFilled, StockOutlined} from "@vicons/antd";
 
-
-
+const FloatingAgentAssistant = defineAsyncComponent(() => import('./components/FloatingAgentAssistant.vue'))
+const SignalMonitorPanel = defineAsyncComponent(() => import('./components/SignalMonitorPanel.vue'))
 
 const router = useRouter()
 const loading = ref(true)
@@ -55,14 +56,19 @@ const enableAgent = ref(false)
 const enableDarkTheme = ref(darkTheme)
 const content = ref('未经授权,禁止商业目的!\n\n数据来源于网络,仅供参考;投资有风险,入市需谨慎')
 const isFullscreen = ref(false)
-const activeKey = ref('home')
+const activeKey = ref('workspace')
+const isTerminalRoute = ref(false)
+function applyTheme(isDark) {
+  enableDarkTheme.value = isDark ? darkTheme : null
+  localStorage.setItem('terminal.theme', isDark ? 'dark' : 'light')
+  document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+  GetConfig().then(config => UpdateConfig({ ...config, darkTheme: isDark })).catch(err => console.error('Saving theme failed:', err))
+}
 const route = useRoute()
+const TERMINAL_ROUTES = ['workspace', 'compare', 'marketTerminal', 'stockQuote', 'market', 'stock']
+function updateRouteMode() { isTerminalRoute.value = TERMINAL_ROUTES.includes(String(route.name || '')); activeKey.value = String(route.name || 'workspace') }
+watch(() => route.name, updateRouteMode)
 // 路由变化时同步菜单高亮（如重定向、前进/后退）
-watch(() => route.name, (name) => {
-  if (name && typeof name === 'string') {
-    activeKey.value = name
-  }
-})
 const containerRef = ref({})
 const realtimeProfit = ref(0)
 const telegraph = ref([])
@@ -70,53 +76,6 @@ const groupList = ref([])
 const officialStatement= ref("")
 const marketStatus = ref('')
 let marketStatusTimer = null
-
-const downloadState = ref({
-  active: false, percentage: 0, speed: 0, avgSpeed: 0,
-  downloaded: 0, total: 0, version: '', proxy: '',
-  proxySpeed: 0, message: '', retrying: false,
-})
-let downloadNotification = null
-
-function formatBytes(bytes) {
-  if (!bytes || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let val = bytes, i = 0
-  while (val >= 1024 && i < units.length - 1) { val /= 1024; i++ }
-  return val.toFixed(2) + ' ' + units[i]
-}
-function formatSpeed(bps) {
-  if (!bps || bps <= 0) return '0 B/s'
-  return formatBytes(bps) + '/s'
-}
-function renderDownloadContent() {
-  const children = []
-  if (downloadState.value.message) {
-    children.push(h('div', {
-      style: { 'margin-bottom': '8px', 'color': '#999', 'font-size': '12px', 'white-space': 'pre-wrap', 'max-height': '120px', 'overflow': 'hidden' }
-    }, { default: () => downloadState.value.message }))
-  }
-  children.push(h(NProgress, {
-    type: 'line',
-    status: downloadState.value.retrying ? 'warning' : 'success',
-    percentage: Math.round(downloadState.value.percentage),
-    showIndicator: false,
-    height: 8,
-    borderRadius: 4,
-  }))
-  const detail = downloadState.value.retrying
-    ? '正在尝试其他下载源...'
-    : `${formatBytes(downloadState.value.downloaded)} / ${formatBytes(downloadState.value.total)} · ${formatSpeed(downloadState.value.speed)}`
-  children.push(h('div', {
-    style: { 'margin-top': '6px', 'font-size': '12px', 'color': '#888' }
-  }, { default: () => detail }))
-  if (downloadState.value.proxy) {
-    children.push(h('div', {
-      style: { 'margin-top': '2px', 'font-size': '11px', 'color': '#aaa' }
-    }, { default: () => `下载源: ${downloadState.value.proxy}` }))
-  }
-  return h('div', { style: { 'text-align': 'left', 'font-size': '14px', 'min-width': '280px' } }, { default: () => children })
-}
 
 const investmentMottos = [
   "投资有风险，入市需谨慎",
@@ -162,47 +121,20 @@ function updateMarketStatus() {
 }
 
 /** 用于功能权限：仅在赞助有效期内为解密等级，否则为 0（与 EffectiveSponsorVipStatus 一致） */
-const vipLevel = ref(0)
-/** 未生效原因，用于向用户解释为什么 VIP2 权益仍被拦截（如"尚未生效/已到期"） */
-const vipInactiveReason = ref('')
-let discreteMessage = null
-function getDiscreteMessage() {
-  if (!discreteMessage) {
-    discreteMessage = createDiscreteApi(['message'], {
-      configProviderProps: {
-        theme: enableDarkTheme.value ? darkTheme : lightTheme,
-      },
-    })
-  }
-  return discreteMessage.message
-}
-async function refreshEffectiveVip() {
-  try {
-    const r = await GetEffectiveSponsorVip()
-    const active = !!r?.active
-    const lvl = Number(r?.vipLevel ?? 0)
-    vipLevel.value = active && !Number.isNaN(lvl) ? lvl : 0
-    vipInactiveReason.value = active ? '' : String(r?.reason ?? '')
-  } catch (_) {
-    vipLevel.value = 0
-    vipInactiveReason.value = ''
-  }
-}
+
 async function handleKlineAnalysisClick() {
-  await refreshEffectiveVip()
-  if (vipLevel.value < 2) {
-    // 有赞助码但未生效时给出具体原因（如尚未生效 / 已到期 / 字段异常），
-    // 避免"关于页显示 VIP2，这里却只说需要升级"的认知冲突
-    getDiscreteMessage().warning(vipInactiveReason.value
-      ? `K线分析需要 VIP2 及以上有效赞助：${vipInactiveReason.value}`
-      : 'K线分析功能需要 VIP2 及以上赞助用户才能使用，请升级后体验')
-    return
-  }
+
+
   activeKey.value = 'klineAnalysis'
   router.push({ name: 'klineAnalysis' })
 }
 
 const menuOptions = ref([
+  {
+    label: () => h(RouterLink, { to: { name: 'workspace' } }, { default: () => '工作台' }),
+    key: 'workspace',
+    icon: renderIcon(AppsList20Regular),
+  },
   {
     label: () =>
         h(
@@ -1037,52 +969,8 @@ const menuOptions = ref([
           key: 'research3',
           icon: renderIcon(Prompt),
         },
-        {
-          label: () =>
-              h(
-                  RouterLink,
-                  {
-                    to: {
-                      name: 'research',
-                      query: {
-                        name:"提示词广场",
-                      },
-                    },
-                    onClick: () => {
-                      activeKey.value = 'research'
-                      setTimeout(() => {
-                        EventsEmit("changeResearchTab", {ID: 10, name: '提示词广场'})
-                      }, 100)
-                    },
-                  },
-                  {default: () => '提示词广场'}
-              ),
-          key: 'promptPlaza',
-          icon: renderIcon(GlobeOutline),
-        },
-        {
-          label: () =>
-              h(
-                  RouterLink,
-                  {
-                    to: {
-                      name: 'research',
-                      query: {
-                        name:"问答广场",
-                      },
-                    },
-                    onClick: () => {
-                      activeKey.value = 'research'
-                      setTimeout(() => {
-                        EventsEmit("changeResearchTab", {ID: 11, name: '问答广场'})
-                      }, 100)
-                    },
-                  },
-                  {default: () => '问答广场'}
-              ),
-          key: 'promptQa',
-          icon: renderIcon(ChatbubblesOutline),
-        },
+
+
         {
           label: () =>
               h(
@@ -1497,14 +1385,13 @@ onBeforeUnmount(() => {
   EventsOff("dailyReviewGenerated")
   EventsOff("morningStrategyGenerated")
   EventsOff("groupListChanged")
-  EventsOff("updateDownloadStart")
-  EventsOff("downloadProgress")
-  EventsOff("updateDownloadComplete")
-  EventsOff("updateDownloadFailed")
-  EventsOff("updateApplied")
+
 })
 
 window.onerror = function (msg, source, lineno, colno, error) {
+  // Chromium emits this expected warning when a ResizeObserver callback causes another layout pass.
+  // It is already prevented in main.js; do not forward it as an application error.
+  if (String(msg || '').includes('ResizeObserver loop completed with undelivered notifications')) return true
   // 将错误信息发送给后端
   EventsEmit("frontendError", {
     page: "App.vue",
@@ -1561,17 +1448,17 @@ onBeforeMount(() => {
       }
     })
 
-    if (res.darkTheme) {
-      enableDarkTheme.value = darkTheme
-    } else {
-      enableDarkTheme.value = null
-    }
+    const savedTheme = localStorage.getItem('terminal.theme')
+    const dark = savedTheme === null ? (res.darkTheme !== false) : savedTheme === 'dark'
+    enableDarkTheme.value = dark ? darkTheme : null
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }).catch(err => {
     console.error("GetConfig error:", err)
   })
 })
 
 onMounted(() => {
+  updateRouteMode()
   updateMarketStatus()
   marketStatusTimer = setInterval(() => {
     refreshMotto()
@@ -1671,101 +1558,7 @@ onMounted(() => {
       }
     })
 
-    EventsOn("updateDownloadStart", (data) => {
-      downloadState.value = {
-        active: true, percentage: 0, speed: 0, avgSpeed: 0,
-        downloaded: 0, total: data.total || 0, version: data.version || '',
-        proxy: data.proxy || '(直连)', proxySpeed: data.proxySpeed || 0,
-        message: data.message || '', retrying: false,
-      }
-      if (downloadNotification) { downloadNotification.destroy(); downloadNotification = null }
-      downloadNotification = notification.create({
-        title: () => '正在下载新版本 ' + downloadState.value.version,
-        content: renderDownloadContent,
-        meta: () => h(NText, { type: 'warning' }, { default: () => 'go-stock' }),
-        duration: 0,
-      })
-    })
-
-    EventsOn("downloadProgress", (data) => {
-      if (data.status === 'retrying') {
-        downloadState.value.retrying = true
-        downloadState.value.percentage = 0
-        downloadState.value.downloaded = 0
-        downloadState.value.speed = 0
-        return
-      }
-      downloadState.value.retrying = false
-      downloadState.value.percentage = data.percentage || 0
-      downloadState.value.speed = data.speed || 0
-      downloadState.value.avgSpeed = data.avgSpeed || 0
-      downloadState.value.downloaded = data.downloaded || 0
-      downloadState.value.total = data.total || 0
-      if (data.proxy) {
-        downloadState.value.proxy = data.proxy
-      }
-    })
-
-    EventsOn("updateDownloadComplete", (data) => {
-      downloadState.value.active = false
-      downloadState.value.percentage = 100
-      if (downloadNotification) { downloadNotification.destroy(); downloadNotification = null }
-      notification.create({
-        title: '版本下载完成',
-        content: () => h('div', { style: { 'text-align': 'left', 'font-size': '14px', 'color': '#52c41a' } },
-          { default: () => '新版本 ' + data.version + ' 下载完成，正在安装更新...' }),
-        meta: () => h(NText, { type: 'warning' }, { default: () => 'go-stock' }),
-        duration: 5000,
-      })
-    })
-
     // 更新安装就绪，弹出对话框让用户选择是否立即重启生效
-    EventsOn("updateApplied", (data) => {
-      dialog.warning({
-        title: '更新已就绪',
-        content: () => h('div', { style: { 'text-align': 'left', 'font-size': '14px' } },
-          { default: () => '新版本 ' + (data?.version || '') + ' 已安装完成，重启应用后即可生效。是否立即重启？' }),
-        positiveText: '立即重启',
-        negativeText: '稍后重启',
-        // 返回 promise 让按钮进入 loading 态：后端收尾（WAL checkpoint）期间用户可感知"正在重启"
-        onPositiveClick: () =>
-          RestartApp().catch(err => {
-            console.error('RestartApp error:', err)
-            notification.create({
-              title: '重启失败',
-              content: () => h('div', { style: { 'text-align': 'left', 'font-size': '14px', 'color': '#f67979' } },
-                { default: () => '重启应用失败：' + err }),
-              meta: () => h(NText, { type: 'warning' }, { default: () => 'go-stock' }),
-              duration: 10000,
-            })
-          }),
-      })
-    })
-
-    EventsOn("updateDownloadFailed", (data) => {
-      downloadState.value.active = false
-      if (downloadNotification) { downloadNotification.destroy(); downloadNotification = null }
-      const items = [
-        h('div', { style: { 'margin-bottom': '8px' } },
-          { default: () => '新版本 ' + data.version + ' 自动下载失败: ' + data.error })
-      ]
-      if (data.manualLinks) {
-        items.push(h('div', { style: { 'margin-bottom': '4px' } }, { default: () => '请手动下载后替换程序文件:' }))
-        items.push(h('div', {
-          style: { 'font-size': '12px', 'word-break': 'break-all', 'margin-bottom': '2px', 'color': '#549EC8' }
-        }, { default: () => '加速镜像: ' + data.manualLinks.mirror }))
-        items.push(h('div', {
-          style: { 'font-size': '12px', 'word-break': 'break-all', 'color': '#549EC8' }
-        }, { default: () => '原始地址: ' + data.manualLinks.original }))
-      }
-      notification.create({
-        title: '版本下载失败',
-        content: () => h('div', { style: { 'text-align': 'left', 'font-size': '14px', 'color': '#f67979' } },
-          { default: () => items }),
-        meta: () => h(NText, { type: 'warning' }, { default: () => 'go-stock' }),
-        duration: 0,
-      })
-    })
 
   }).catch(err => {
     console.error("GetConfig(onMounted) error:", err)
@@ -1779,7 +1572,7 @@ onMounted(() => {
         <n-modal-provider>
           <n-dialog-provider>
             <n-watermark
-                class="app-shell"
+                class="app-shell" :class="{ 'app-shell--terminal': isTerminalRoute }"
                 :content="''"
                 cross
                 selectable
@@ -1791,12 +1584,11 @@ onMounted(() => {
                 :y-offset="150"
                 :rotate="-15"
             >
-<!--              <FloatingAiAssistant />-->
-              <FloatingAgentAssistant />
+              <FloatingAgentAssistant v-if="route.name !== 'marketTerminal'" />
               <!-- 信号监控面板在 custom 编译中保留（面板内部自行隐藏 OKX 双池页签与自动交易流水）；
                    普通编译完整显示 -->
-              <SignalMonitorPanel />
-              <div class="app-layout">
+              <SignalMonitorPanel v-if="route.name !== 'marketTerminal'" />
+              <div class="app-layout" :class="{ 'app-layout--terminal': isTerminalRoute }">
                 <n-spin :show="loading" class="app-main">
                   <template #description>
                     {{ loadingMsg }}
@@ -1811,7 +1603,10 @@ onMounted(() => {
                     <div class="app-route-host">
                       <n-skeleton v-if="loading" height="100%" />
                       <div v-else class="app-route-page">
-                        <RouterView/>
+                        <TerminalShell v-if="isTerminalRoute" :dark="!!enableDarkTheme" @toggle-theme="applyTheme(!enableDarkTheme)" @fullscreen="toggleFullscreen">
+                          <RouterView v-bind="route.name === 'workspace' ? { dark: !!enableDarkTheme } : { darkTheme: !!enableDarkTheme }" />
+                        </TerminalShell>
+                        <RouterView v-else/>
                       </div>
                     </div>
                   </div>
@@ -1853,6 +1648,10 @@ onMounted(() => {
   grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
 }
+.app-layout--terminal { grid-template-rows: minmax(0, 1fr); }
+.app-shell--terminal .edge-trigger { display: none !important; }
+.app-layout--terminal .app-navigation { display: none; }
+.app-layout--terminal .app-content, .app-layout--terminal .app-route-page { overflow: hidden; }
 .app-main {
   min-height: 0;
   height: 100%;
@@ -2016,3 +1815,5 @@ onMounted(() => {
   background: transparent;
 }
 </style>
+
+

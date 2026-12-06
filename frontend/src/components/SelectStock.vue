@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {h, onBeforeMount, onMounted, onUnmounted, ref, reactive, computed, watch} from 'vue'
-import {SearchStock, GetHotStrategy, OpenURL, Follow, GetFollowList, GetAllCustomStrategies, SaveCustomStrategy, DeleteCustomStrategy, GetEffectiveSponsorVip, GetConfig, GetGroupList, AddStockGroup, AddGroup, ExportTableToXLSX} from "../../wailsjs/go/main/App";
+import { useRouter } from 'vue-router'
+import { SearchStock, GetHotStrategy, OpenURL, Follow, GetFollowList, GetAllCustomStrategies, SaveCustomStrategy, DeleteCustomStrategy, GetConfig, GetGroupList, AddStockGroup, AddGroup, ExportTableToXLSX } from "../../wailsjs/go/main/App";
 import {useMessage, NText, NTag, NButton, NPopconfirm, NDropdown, NIcon} from 'naive-ui'
 import {Environment} from "../../wailsjs/runtime"
 import {BookmarkOutline, TrashOutline, CreateOutline, AddOutline, FolderOpenOutline, DownloadOutline} from "@vicons/ionicons5";
@@ -9,6 +10,7 @@ import StockLightweightKlineChart from "./StockLightweightKlineChart.vue";
 import { KLINE_MODAL_CONTENT_STYLE, KLINE_MODAL_STYLE, useKlineModalFit } from "./kline/useKlineModalFit";
 
 const message = useMessage()
+const router = useRouter()
 const search = ref('')
 const columns = ref([])
 const dataList = ref([])
@@ -18,7 +20,7 @@ const traceInfo = ref('')
 const tableScrollX = ref(2800)
 const leftTab = ref('hot')
 const showSaveModal = ref(false)
-const vipLevel = ref(0)
+
 const darkTheme = ref(false)
 const klineModalShow = ref(false)
 const klineStockCode = ref('')
@@ -206,10 +208,11 @@ function Search() {
       columns.value.push({
         title: '操作',
         key: 'actions',
-        width: 170,
+        width: 220,
         fixed: 'right',
         render: (row) => {
           return h('div', {style: 'display:flex;gap:4px;align-items:center;'}, [
+            h(NButton, { size: 'tiny', type: 'primary', onClick: () => openStockQuote(row) }, { default: () => '看盘' }),
             h(
               NButton,
               {
@@ -263,14 +266,6 @@ function Search() {
   })
 }
 
-function refreshEffectiveVip() {
-  return GetEffectiveSponsorVip().then(res => {
-    if (res) {
-      vipLevel.value = res.vipLevel || 0
-    }
-  }).catch(() => {})
-}
-
 function toEastMoneyCode(stockCode, marketShortName) {
   const m = (marketShortName || '').toUpperCase()
   if (m === 'SH' || m === 'SZ' || m === 'BJ') return stockCode + '.' + m
@@ -283,6 +278,12 @@ function toEastMoneyCode(stockCode, marketShortName) {
   return stockCode + '.SZ'
 }
 
+function openStockQuote(row) {
+  const code = toEastMoneyCode(row.SECURITY_CODE, row.MARKET_SHORT_NAME)
+  if (!code) { message.warning('当前代码暂不支持看盘'); return }
+  router.push({ name: 'stockQuote', params: { code }, query: { name: row.SECURITY_SHORT_NAME || '' } })
+}
+
 function showStockKline(row) {
   const stockCode = row.SECURITY_CODE
   const stockName = row.SECURITY_SHORT_NAME
@@ -291,21 +292,13 @@ function showStockKline(row) {
     message.warning('当前代码暂不支持K线图')
     return
   }
-  refreshEffectiveVip().then(() => {
+
     klineStockCode.value = em
     klineStockName.value = stockName || ''
-    if (vipLevel.value < 2) {
-      message.warning('K线图仅限 VIP2 及以上用户使用，您当前权限不足，将在 10 秒后自动关闭')
-      klineModalShow.value = true
-      if (klineAutoCloseTimer) clearTimeout(klineAutoCloseTimer)
-      klineAutoCloseTimer = setTimeout(() => {
-        klineModalShow.value = false
-      }, 10000)
-      return
-    }
+
     klineModalShow.value = true
     if (klineAutoCloseTimer) clearTimeout(klineAutoCloseTimer)
-  })
+
 }
 
 function isNumeric(value) {

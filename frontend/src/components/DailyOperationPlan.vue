@@ -1,6 +1,9 @@
 <script setup>
 import {h, onMounted, onUnmounted, reactive, ref, nextTick, watch} from 'vue'
-import * as echarts from 'echarts'
+import {init as initEChart, use as useECharts} from 'echarts/core'
+import {BarChart, LineChart} from 'echarts/charts'
+import {GridComponent, TooltipComponent, LegendPlainComponent, TitleComponent, MarkLineComponent} from 'echarts/components'
+import {CanvasRenderer} from 'echarts/renderers'
 import {
   NAlert, NButton, NCard, NCheckbox, NCollapse, NCollapseItem, NDataTable, NDatePicker,
   NDescriptions, NDescriptionsItem, NDivider, NForm, NFormItem, NGrid, NGi, NInput,
@@ -14,6 +17,16 @@ import {
   UpdateDailyOperationPlanStatus, UpdateDailyOperationPlanAlert, GetStockRealTimePrice,
   GetTdxMinuteTimeData, GetAllTdxTransactionData, GetConfig
 } from "../../wailsjs/go/main/App"
+
+useECharts([
+  BarChart, LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  CanvasRenderer,
+])
 
 const message = useMessage()
 
@@ -379,7 +392,7 @@ function renderTransactionChart() {
     transactionChart.value.dispose()
     transactionChart.value = null
   }
-  const chart = echarts.init(transactionChartRef.value)
+  const chart = initEChart(transactionChartRef.value)
   transactionChart.value = chart
 
   const category = [], price = [], avg = [], vol = []
@@ -400,7 +413,7 @@ function renderTransactionChart() {
 
   chart.setOption({
     title: {
-      subtext: `[${bundle.date || ''}] 昨收:${preClose} 今开:${bundle.open || 0} 最高:${bundle.high || 0} 最低:${bundle.low || 0} 收盘:${bundle.close || 0} 总量:${bundle.vol || 0} 总额:${(bundle.amount || 0).toFixed(2)}`,
+      subtext: `[${bundle.date || ''}] 昨收:${preClose} 今开:${bundle.open || 0} 最高:${bundle.high || 0} 最低:${bundle.low || 0} 收盘:${bundle.close || 0} 总量:${bundle.vol || 0} 总额:${(bundle.amount || 0).toFixed(2)} · ${bundle.source || '行情源待确认'} · 接收于 ${bundle.receivedAt ? new Date(bundle.receivedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用'}`,
       left: 'center', top: 6,
       subtextStyle: {color: darkTheme.value ? '#ccc' : '#456', fontSize: 12}
     },
@@ -479,7 +492,10 @@ function fetchPlanPrices(list) {
           ...priceMap.value[code],
           price: res.price || 0,
           preClose: res.preClose || 0,
-          changePercent: res.changePercent || 0
+          changePercent: res.changePercent || 0,
+          source: res.source || '',
+          time: res.time || '',
+          receivedAt: res.receivedAt || ''
         }
       }
     }).catch(() => {})
@@ -696,7 +712,9 @@ const columnsRef = ref([
     render(row) {
       const p = priceMap.value[row.stockCode]
       if (!p || !p.price) return h('span', {style: 'color:#999'}, '-')
-      return h('span', {style: 'font-weight:600'}, p.price.toFixed(2))
+      const receivedAt = p.receivedAt ? new Date(p.receivedAt).toLocaleString('zh-CN', { hour12: false }) : '时间不可用'
+      const title = `${p.source || '行情源待确认'} · 数据时间 ${p.time || '未提供'} · 接收于 ${receivedAt}`
+      return h('span', {style: 'font-weight:600', title}, p.price.toFixed(2))
     }
   },
   {

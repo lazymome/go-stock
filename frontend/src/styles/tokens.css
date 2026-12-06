@@ -1,0 +1,39 @@
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #0e1116;
+  --panel-bg: #151921;
+  --panel-raised: #1c222d;
+  --panel-hover: #252d3a;
+  --border-subtle: rgba(255, 255, 255, .075);
+  --text-primary: #e7ebf2;
+  --text-secondary: #a3adbb;
+  --text-muted: #778292;
+  --accent: #5793ff;
+  --rise: #f03a47;
+  --fall: #089981;
+  --neutral: #a3adbb;
+  --shadow-panel: 0 8px 26px rgba(0, 0, 0, .18);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --app-bg: #f3f5f8;
+  --panel-bg: #fff;
+  --panel-raised: #f7f9fc;
+  --panel-hover: #edf1f6;
+  --border-subtle: rgba(19, 33, 52, .09);
+  --text-primary: #202a38;
+  --text-secondary: #566273;
+  --text-muted: #8792a1;
+  --accent: #2869d8;
+  --rise: #f03a47;
+  --fall: #089981;
+  --neutral: #687587;
+  --shadow-panel: 0 6px 22px rgba(31, 48, 74, .07);
+}
+html, body, #app { background: var(--app-bg); color: var(--text-primary); }
+body { font-family: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, input, textarea, select { font: inherit; }
+.finance-number, .quote-value, .quote-change { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; letter-spacing: 0; }
+.positive, .rise { color: var(--rise); }
+.negative, .fall { color: var(--fall); }

@@ -31,11 +31,7 @@
                 <NButton size="small" quaternary @click="startNewChat" title="开始新对话">
                   新对话
                 </NButton>
-                <NButton quaternary circle size="small" title="分享到社区" :loading="shareLoading" @click="shareAiToCommunity">
-                  <template #icon>
-                    <NIcon :component="ShareSocialOutline" />
-                  </template>
-                </NButton>
+
                 <NButton quaternary circle size="small" title="关闭" @click="closePanel">
                   <template #icon>
                     <NIcon :component="CloseOutline" />
@@ -111,12 +107,7 @@
                           </template>
                           导出图
                         </NButton>
-                        <NButton quaternary size="tiny" class="msg-share-btn" :loading="shareLoading" @click="shareAiContent(msg)">
-                          <template #icon>
-                            <NIcon :component="ShareSocialOutline" />
-                          </template>
-                          分享
-                        </NButton>
+
                       </div>
                     </template>
                     <template v-else>
@@ -190,12 +181,7 @@
                           </template>
                           导出图
                         </NButton>
-                        <NButton quaternary size="tiny" class="msg-share-btn" :loading="shareLoading" @click="shareAiContent(msg)">
-                          <template #icon>
-                            <NIcon :component="ShareSocialOutline" />
-                          </template>
-                          分享
-                        </NButton>
+
                       </div>
                     </template>
                   </div>
@@ -314,7 +300,7 @@ import {
   ShareSocialOutline,
   ImageOutline
 } from '@vicons/ionicons5'
-import { AbortSummaryStockNews, GetAiAssistantSession, GetAiConfigs, GetConfig, GetEffectiveSponsorVip, GetPromptTemplates, GetVersionInfo, SaveAiAssistantSession, ShareText, SummaryStockNews } from '../../wailsjs/go/main/App'
+import { AbortSummaryStockNews, GetAiAssistantSession, GetAiConfigs, GetConfig, GetPromptTemplates, GetVersionInfo, SaveAiAssistantSession, SummaryStockNews } from "../../wailsjs/go/main/App";
 import { EventsOn, EventsOff } from '../../wailsjs/runtime'
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/preview.css'
@@ -389,11 +375,7 @@ const shareLoading = ref(false)
 const exportImageKey = ref('')
 const shareTipVisible = ref(false)
 const shareTipText = ref('')
-const vipLevel = ref(0)
-/** 赞助码未生效原因，用于向用户解释为什么 VIP2 权益仍被拦截 */
-const vipReason = ref('')
-/** 在途的 VIP 校验请求：并发调用共享同一个 Promise，避免其中一次提前返回读到 vipLevel=0 */
-let vipInflight = null
+
 const visibleCount = ref(DEFAULT_VISIBLE_COUNT)
 const expandedBubbles = ref({})
 const isAborted = ref(false)
@@ -462,28 +444,6 @@ function findPrecedingUserQuestion(assistantMsg) {
     }
   }
   return ''
-}
-
-function shareAiToCommunity() {
-  const text = getLastAssistantContent()
-  if (!text) {
-    shareTipText.value = '暂无可分享的 AI 回复内容'
-    shareTipVisible.value = true
-    return
-  }
-  // title 传最近的用户提问，后端提取不到标题时用它兜底
-  shareTextToCommunity(text, getLastUserQuestion())
-}
-
-function shareAiContent(msg) {
-  const text = (msg?.content ?? '').trim()
-  if (!text) {
-    shareTipText.value = '暂无可分享的 AI 正文内容'
-    shareTipVisible.value = true
-    return
-  }
-  // title 传该回复对应的用户提问，后端提取不到标题时用它兜底
-  shareTextToCommunity(text, findPrecedingUserQuestion(msg))
 }
 
 function assistantReplyExportTarget(editorId, bubble) {
@@ -565,25 +525,6 @@ async function copyAiContent(msg) {
   } catch (e) {
     message.error('复制失败，请手动选择文本')
   }
-}
-
-function shareTextToCommunity(text, title) {
-  if (shareLoading.value) return
-  shareLoading.value = true
-  shareTipText.value = '正在分享到社区...'
-  shareTipVisible.value = true
-  ShareText(text, title || '')
-    .then((msg) => {
-      shareTipText.value = msg
-      shareTipVisible.value = true
-    })
-    .catch((err) => {
-      shareTipText.value = '分享失败: ' + (err?.message ?? err)
-      shareTipVisible.value = true
-    })
-    .finally(() => {
-      shareLoading.value = false
-    })
 }
 
 function abortStream(showTip = true) {
@@ -673,42 +614,12 @@ function closePanel() {
   panelVisible.value = false
 }
 
-async function ensureVipInfo() {
-  // 注意：不能缓存结果。改用 GetEffectiveSponsorVip（后端每次同步本地解密并判断有效期，无网络 IO），
-  // 旧方案读 GetSponsorInfo 依赖启动后台 goroutine（CheckUpdate）异步填充 SponsorInfo，
-  // 启动早期预加载会读到空值并把 vipLevel=0 固化，导致 VIP2 用户被误拦。
-  // 并发调用必须等待同一个在途请求，不能直接 return：否则调用方会在 vipLevel 仍为 0 时继续判断，误拦 VIP2 用户
-  if (vipInflight) return vipInflight
-  vipInflight = (async () => {
-    try {
-      const res = await GetEffectiveSponsorVip()
-      const lvl = Number(res?.vipLevel ?? 0)
-      const active = !!res?.active
-      vipLevel.value = active && !Number.isNaN(lvl) ? lvl : 0
-      vipReason.value = active ? '' : String(res?.reason ?? '')
-    } catch (_) {
-      vipLevel.value = 0
-      vipReason.value = ''
-    }
-  })()
-  try {
-    await vipInflight
-  } finally {
-    vipInflight = null
-  }
-}
-
 async function togglePanel() {
   if (!panelVisible.value) {
     ensureSummaryEvent()
     // 每次打开前重新校验（后端为同步本地解密，微秒级，不影响打开速度）
-    await ensureVipInfo()
-    if ((vipLevel.value ?? 0) < 2) {
-      message.warning(vipReason.value
-        ? `go-stock AI 助手需要 VIP2 及以上有效赞助：${vipReason.value}`
-        : 'go-stock AI 助手功能仅对 VIP2 及以上赞助用户开放，请前往关于页面查看赞助方式。')
-      return
-    }
+
+
     openPanel()
   } else {
     closePanel()

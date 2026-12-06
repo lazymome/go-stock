@@ -1,19 +1,23 @@
 <script setup>
 import {computed, h, onBeforeMount, onMounted, ref, reactive, nextTick} from 'vue'
-import {
-  GetPromptTemplateList,
-  GetConfig,
-  AddPromptTemplate,
-  DeletePromptTemplate,
-  UpdatePromptTemplate,
-  GetPromptTemplateBacktestDetail,
-  PromptPlazaRequest
-} from "../../wailsjs/go/main/App";
+import { GetPromptTemplateList, GetConfig, AddPromptTemplate, DeletePromptTemplate, UpdatePromptTemplate, GetPromptTemplateBacktestDetail } from "../../wailsjs/go/main/App";
 import { EventsEmit } from "../../wailsjs/runtime";
 import {NButton, NInput, NTag, NText, NSwitch, useMessage, useNotification,useDialog, NModal, NCard, NForm, NFormItem, NSpace, NPopover, NTable, NTooltip, NStatistic, NGrid, NGridItem, NDivider, NGradientText, NAlert, NSelect} from "naive-ui";
-import * as echarts from 'echarts';
 import { MdEditor, MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
+import {init as initEChart, use as useECharts, graphic} from 'echarts/core';
+import {LineChart} from 'echarts/charts';
+import {GridComponent, TooltipComponent, TitleComponent, MarkLineComponent} from 'echarts/components';
+import {CanvasRenderer} from 'echarts/renderers';
+
+useECharts([
+  LineChart,
+  GridComponent,
+  TooltipComponent,
+  TitleComponent,
+  MarkLineComponent,
+  CanvasRenderer,
+]);
 
 const notify = useNotification()
 const message = useMessage()
@@ -123,16 +127,7 @@ const columnsRef = ref([
           },
           { default: () => '编辑' }
         ),
-        h(
-          NButton,
-          {
-            size: 'small',
-            type: 'info',
-            style: 'margin-right: 5px',
-            onClick: () => showShareModal(row)
-          },
-          { default: () => '分享' }
-        ),
+
         h(
           NButton,
           {
@@ -178,19 +173,7 @@ const modalDataRef = reactive({
   }
 })
 
-const shareDataRef = reactive({
-  visible: false,
-  title: '',
-  content: '',
-  description: '',
-  category: '',
-  tags: '',
-  isPublic: true,
-  vipOnly: false,
-  loading: false
-})
-
-const promptPlazaApiBase = ref('') // 由后端配置下发，不写死域名；为空时后端按默认地址处理
+ // 由后端配置下发，不写死域名；为空时后端按默认地址处理
 
 function query({ page, pageSize = 10, name = "", type = "", content = "" }) {
   return new Promise((resolve) => {
@@ -311,81 +294,6 @@ function deletePromptTemplate(id) {
   })
 }
 
-async function checkUserIsVip() {
-  const token = localStorage.getItem('promptPlazaToken')
-  if (!token) return false
-  try {
-    // 走 Go 后端代理，避免浏览器直连广场接口被跨域/ATS 拦截（与提示词广场页保持一致）
-    const resp = await PromptPlazaRequest('GET', promptPlazaApiBase.value, '/user/me', null, '', token)
-    if (resp.code === 0 && resp.data) {
-      const user = resp.data
-      if (user.vipLevel > 0 && user.vipExpireAt) {
-        return new Date(user.vipExpireAt) > new Date()
-      }
-    }
-  } catch (e) { /* ignore */ }
-  return false
-}
-
-async function showShareModal(row) {
-  shareDataRef.title = row.name || ''
-  shareDataRef.content = row.content || ''
-  shareDataRef.description = ''
-  shareDataRef.category = row.type || ''
-  shareDataRef.tags = ''
-  shareDataRef.isPublic = true
-  shareDataRef.vipOnly = false
-  shareDataRef.visible = true
-  await GetConfig().then(result => {
-    if (result.promptPlazaApiBase) {
-      promptPlazaApiBase.value = result.promptPlazaApiBase
-    }
-  })
-  const isVip = await checkUserIsVip()
-  if (isVip) {
-    shareDataRef.vipOnly = true
-  }
-}
-
-async function handleShare() {
-  if (!shareDataRef.title || !shareDataRef.content) {
-    message.warning('标题和内容不能为空')
-    return
-  }
-  const token = localStorage.getItem('promptPlazaToken')
-  if (!token) {
-    message.warning('请先在"提示词广场"登录后再分享')
-    return
-  }
-  shareDataRef.loading = true
-  try {
-    // 走 Go 后端代理，避免浏览器直连广场接口被跨域/ATS 拦截（与提示词广场页保持一致）
-    const json = await PromptPlazaRequest('POST', promptPlazaApiBase.value, '/prompts', null, JSON.stringify({
-      title: shareDataRef.title,
-      content: shareDataRef.content,
-      description: shareDataRef.description,
-      category: shareDataRef.category,
-      tags: shareDataRef.tags,
-      isPublic: shareDataRef.isPublic,
-      vipOnly: shareDataRef.vipOnly
-    }), token)
-    if (json.code !== 0) {
-      if (json.code === 401 || json.code === 403) {
-        message.error('登录已过期，请先在"提示词广场"重新登录')
-      } else {
-        message.error('分享失败: ' + (json.message || '未知错误'))
-      }
-      return
-    }
-    message.success('分享成功！')
-    shareDataRef.visible = false
-  } catch (e) {
-    message.error('分享失败: ' + e.message)
-  } finally {
-    shareDataRef.loading = false
-  }
-}
-
 // ---- 提示词模板回测（基于 AI 推荐记录推荐后 N 日实际表现） ----
 
 const backtestModalRef = reactive({
@@ -451,7 +359,7 @@ function renderBacktestChart(stat) {
     backtestChart.dispose()
     backtestChart = null
   }
-  backtestChart = echarts.init(el)
+  backtestChart = initEChart(el)
   const dates = stat.curve.map((p) => p.date)
   const equity = stat.curve.map((p) => p.equity)
   const up = (stat.cumReturn || 0) >= 0
@@ -479,7 +387,7 @@ function renderBacktestChart(stat) {
           data: [{ yAxis: 1 }]
         },
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: up ? 'rgba(207, 48, 48, 0.35)' : 'rgba(24, 160, 88, 0.35)' },
             { offset: 1, color: up ? 'rgba(207, 48, 48, 0.02)' : 'rgba(24, 160, 88, 0.02)' }
           ])
@@ -592,42 +500,7 @@ function renderBacktestChart(stat) {
       </div>
     </n-modal>
 
-    <n-modal v-model:show="shareDataRef.visible" preset="card" style="width: 700px;text-align: left" title="分享到提示词广场">
-      <n-form :model="shareDataRef" label-placement="left" label-width="80">
-        <n-form-item label="标题" required>
-          <n-input v-model:value="shareDataRef.title" placeholder="提示词标题" />
-        </n-form-item>
-        <n-space :size="8">
-          <n-form-item label="分类" label-placement="left" style="width: 300px">
-            <n-input v-model:value="shareDataRef.category" placeholder="如: AI编程, 数据分析" />
-          </n-form-item>
-          <n-form-item label="标签" label-placement="left" style="width: 300px">
-            <n-input v-model:value="shareDataRef.tags" placeholder="逗号分隔" />
-          </n-form-item>
-        </n-space>
-        <n-form-item label="描述">
-          <n-input v-model:value="shareDataRef.description" type="textarea" :rows="2" placeholder="简短描述提示词用途" />
-        </n-form-item>
-        <n-form-item label="内容" required>
-          <n-input v-model:value="shareDataRef.content" type="textarea" :rows="6" placeholder="提示词内容" />
-        </n-form-item>
-        <n-form-item label="公开">
-          <n-space align="center">
-            <n-switch v-model:value="shareDataRef.isPublic" />
-            <n-divider vertical />
-            <n-text>VIP专属</n-text>
-            <n-switch v-model:value="shareDataRef.vipOnly" />
-            <n-text depth="3" style="font-size: 12px">仅VIP用户可查看完整内容</n-text>
-          </n-space>
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <n-space justify="end">
-          <n-button @click="shareDataRef.visible = false">取消</n-button>
-          <n-button type="primary" :loading="shareDataRef.loading" @click="handleShare">分享</n-button>
-        </n-space>
-      </template>
-    </n-modal>
+
   </div>
 </template>
 

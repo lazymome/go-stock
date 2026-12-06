@@ -555,8 +555,10 @@ func (t *TencentKLineApi) convertRowsToKLineData(rows [][]string) []KLineData {
 }
 
 type KLineSourceResult struct {
-	Data   *[]KLineData `json:"data"`
-	Source string       `json:"source"`
+	Data          *[]KLineData `json:"data"`
+	Source        string       `json:"source"`
+	LatestBarTime string       `json:"latestBarTime"`
+	ReceivedAt    string       `json:"receivedAt"`
 }
 
 // eastMoneyAdjustFromFlag 将前端复权标识转为东方财富 API 的 fqt 参数值。

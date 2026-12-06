@@ -4,7 +4,6 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -14,22 +13,6 @@ import (
 	"go-stock/backend/logger"
 )
 
-// ApplyMacUpdate 仅 macOS 实现（.app bundle 整体替换），其他平台为编译占位
-func ApplyMacUpdate(zipPath string) error {
-	return errors.New("unsupported platform")
-}
-
-func IsRunningAsAdmin() bool {
-	return os.Geteuid() == 0
-}
-
-func (a *App) RestartAsAdmin() error {
-	return nil
-}
-
-// RestartApp 以当前用户权限重启应用，用于加载已替换完成的新版本。
-// 通过 -wait-parent 参数让新进程等待当前进程退出后再启动（见 main.go），
-// 避免新进程被 Wails SingleInstanceLock 当作第二实例而直接退出
 func (a *App) RestartApp() error {
 	exePath, err := os.Executable()
 	if err != nil {

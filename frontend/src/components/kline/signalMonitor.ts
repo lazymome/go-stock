@@ -20,23 +20,7 @@
  */
 import { reactive, watch } from 'vue'
 import { EventsOn } from '../../../wailsjs/runtime'
-import {
-  ClearSignalRecords,
-  GetConfig,
-  GetEffectiveSponsorVip,
-  GetOKXPositionListEnv,
-  GetSignalRecordPage,
-  GetSignalStats,
-  GetStockKLineWithFallback,
-  GetVersionInfo,
-  IsHKTradingTime,
-  IsTradingTime,
-  IsUSTradingTime,
-  GetSignalScanInterval,
-  SetSignalScanInterval,
-  NotifySignal,
-  SaveSignalRecords,
-} from '../../../wailsjs/go/main/App'
+import { ClearSignalRecords, GetConfig, GetOKXPositionListEnv, GetSignalRecordPage, GetSignalStats, GetStockKLineWithFallback, GetVersionInfo, IsHKTradingTime, IsTradingTime, IsUSTradingTime, GetSignalScanInterval, SetSignalScanInterval, NotifySignal, SaveSignalRecords } from "../../../wailsjs/go/main/App";
 import { buySellPointsValues, temaTurnPointsValues, hullTurnPointsValues, BUY_SELL_MAX_SCORE, BUY_SELL_ROUTES } from './calc'
 import { runOkxTrendScan, scanOneTrend } from './okxTrendScanner'
 import { extractOHLCV } from './bars'
@@ -237,35 +221,8 @@ function migrateOkxPoolTo15m() {
 }
 migrateOkxPoolTo15m()
 
-// ===== 权限（VIP2 及以上，两套监控共用同一门槛） =====
-
-/** 使用门槛：信号监控只对 VIP2 及以上赞助用户开放 */
-export const SIGNAL_MONITOR_VIP_LEVEL = 2
-
-/**
- * 当前生效的 VIP 等级：仅在赞助有效期内为解密等级，否则为 0。
- * 刻意不做缓存 —— 后端每次同步本地解密并判断有效期（无网络 IO），
- * 缓存会在启动早期读到空值并把 0 固化，导致 VIP2 用户被误拦。
- */
-export async function currentVipLevel() {
-  try {
-    // 3 秒兜底：绑定调用若异常挂起（不 reject 也不 resolve），不能让面板点击陷入无响应
-    const res = await Promise.race([
-      GetEffectiveSponsorVip(),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('VIP 查询超时（绑定调用无响应）')), 3000)),
-    ])
-    const lvl = Number(res?.vipLevel ?? 0)
-    const active = res?.active !== false
-    return active && !Number.isNaN(lvl) ? lvl : 0
-  } catch {
-    return 0
-  }
-}
-
 /** 是否具备使用信号监控的权限 */
-export async function canUseSignalMonitor() {
-  return (await currentVipLevel()) >= SIGNAL_MONITOR_VIP_LEVEL
-}
+
 
 /** 给 Promise 套硬超时：超时 reject 但不打断在途任务（其结果自行收尾），保证调用方的锁必然释放 */
 function withTimeout(promise, ms, label) {
@@ -850,11 +807,7 @@ export function createSignalMonitor(opts: MonitorOptions) {
     persistSettings()
   }
 
-  /**
-   * 总开关。开启时清空基线：开监控前就已存在的历史箭头一律不补播（避免一开就响一片）。
-   * 自愈：启动时 VIP 校验瞬时失败（如启动高峰期 3s 兜底超时）会不注册节拍监听并强制关开关且不复位——
-   * 用户此刻重新打开开关时再次拉起引擎（幂等），权限已恢复即可恢复定时扫描。
-   */
+
   function setMonitorEnabled(v) {
     const next = !!v
     if (next === state.enabled) return
@@ -1096,7 +1049,7 @@ export function createSignalMonitor(opts: MonitorOptions) {
     //（'manual' 立即扫描不受限；500ms 余量防定时器抖动导致周期漂移）
     if (reason !== 'manual' && Date.now() - state.lastTickAt < state.scanIntervalSec * 1000 - 500) return
     // 权限兜底：赞助到期后即使开关还亮着也不再扫描
-    if (!(await canUseSignalMonitor())) return
+
     if (running) return
     running = true
     state.running = true
@@ -1203,8 +1156,7 @@ export function createSignalMonitor(opts: MonitorOptions) {
       const confirmed = opts.tradeEnv === 'live' ? cfg?.okxAutoPoolLive === true : cfg?.okxAutoPoolEnable === true
       if (!confirmed) return
     } catch { /* 读不到配置宁可不动池 */ return }
-    // 权限兜底：与信号扫描同一套 VIP 门槛（本地解密微秒级）
-    if (!(await canUseSignalMonitor())) return
+
     t.running = true
     const body = async () => {
       const { rows } = await runOkxTrendScan({ bar: t.bar })
@@ -1480,10 +1432,7 @@ function minActiveScanInterval() {
   return min
 }
 
-/**
- * 注册 Go 节拍监听与兜底定时器（幂等，重复调用无副作用）。各实例共享同一节拍，各自按开关与池决定是否扫描。
- * 启动时 VIP 校验失败会不注册监听并把 started 复位——用户重新打开监控开关/趋势跟随时由此再次拉起（自愈）。
- */
+
 export async function startSignalMonitors() {
   if (started) return
   started = true
@@ -1493,17 +1442,7 @@ export async function startSignalMonitors() {
     customBuild = info?.customBuild === true
   } catch { /* 查询失败按普通版本处理 */ }
   // 权限不足时连监听都不注册：后台不做任何扫描，也不占取数配额
-  if (!(await canUseSignalMonitor())) {
-    started = false
-    for (const m of activeMonitors()) {
-      if (m.state.enabled) {
-        // 赞助到期/未激活：把持久化里的开关一并关掉，避免面板显示「监控中」
-        m.state.enabled = false
-        m.persist()
-      }
-    }
-    return
-  }
+
   for (const m of activeMonitors()) m.boot()
   // 三套实例各自的扫描周期：未持久化过的实例继承旧版全局设置（signal_scan_interval_sec），
   // 然后 Go tick 按三套的最小周期重注册（含落库，下次启动直接生效）

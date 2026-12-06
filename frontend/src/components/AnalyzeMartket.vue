@@ -12,9 +12,33 @@ import {
   GetGlobalIndexTrend,
   GetKoreaDayKLine
 } from "../../wailsjs/go/main/App";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts, getInstanceByDom, graphic} from "echarts/core";
+import {BarChart, CandlestickChart, LineChart, ScatterChart} from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  DataZoomInsideComponent,
+} from "echarts/components";
+import {LegacyGridContainLabel} from "echarts/features";
+import {CanvasRenderer} from "echarts/renderers";
 import {onMounted, onUnmounted, ref, computed, nextTick, watch} from "vue";
 import {ChevronDownOutline, ChevronForwardOutline, ExpandOutline, CloseOutline} from "@vicons/ionicons5";
+
+useECharts([
+  BarChart, CandlestickChart, LineChart, ScatterChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  DataZoomInsideComponent,
+  LegacyGridContainLabel,
+  CanvasRenderer,
+]);
+
 const {darkTheme, chartHeight} = defineProps({
   chartHeight: {
     type: Number,
@@ -64,7 +88,7 @@ function renderFullscreenChart() {
 // 弹窗关闭后销毁实例，避免重复 init 告警与内存泄漏
 watch(showFullscreen, (show) => {
   if (!show && fullscreenChartRef.value) {
-    const inst = echarts.getInstanceByDom(fullscreenChartRef.value)
+    const inst = getInstanceByDom(fullscreenChartRef.value)
     if (inst) inst.dispose()
   }
 })
@@ -171,7 +195,9 @@ async function handleIndexQuotes() {
         return q ? {
           name: q.secu_name,
           lastPx: q.last_px,
-          change: (q.change * 100).toFixed(2) + '%'
+          change: (q.change * 100).toFixed(2) + '%',
+          source: q.source || '',
+          receivedAt: q.receivedAt || ''
         } : null
       })
       .filter(Boolean)
@@ -317,7 +343,7 @@ function renderKoreaCard(key) {
 
 function renderKoreaTrendChart(chartRef, result, defaultName, yUnit) {
   if (!chartRef.value || !result || !result.items || result.items.length === 0) return
-  const chart = echarts.init(chartRef.value)
+  const chart = initEChart(chartRef.value)
 
   const times = result.items.map(d => (d.time || '').split(' ')[1])
   const prices = result.items.map(d => d.price)
@@ -393,7 +419,7 @@ function renderKoreaTrendChart(chartRef, result, defaultName, yUnit) {
         lineStyle: {color: priceColor, width: 1.5},
         itemStyle: {color: priceColor},
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             {offset: 0, color: changePct >= 0 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)'},
             {offset: 1, color: 'rgba(59, 130, 246, 0.01)'}
           ])
@@ -430,7 +456,7 @@ function renderKoreaTrendChart(chartRef, result, defaultName, yUnit) {
 // 韩股日K：蜡烛图 + MA5/10/20 + 成交量（数据源 Naver，KLineData 字段为字符串）
 function renderKoreaDayChart(chartRef, klines, name) {
   if (!chartRef.value || !klines || klines.length === 0) return
-  const chart = echarts.init(chartRef.value)
+  const chart = initEChart(chartRef.value)
 
   const dates = klines.map(k => k.day)
   const opens = klines.map(k => parseFloat(k.open))
@@ -633,7 +659,7 @@ function renderLimitChart(data, el) {
   const target = el || limitChartRef.value
   if (!target || !data || data.length === 0) return
 
-  const chart = echarts.getInstanceByDom(target) || echarts.init(target)
+  const chart = getInstanceByDom(target) || initEChart(target)
 
   const times = data.map(d => d.dataTime)
   const limitUps = data.map(d => d.limitUp)
@@ -703,7 +729,7 @@ function renderLimitChart(data, el) {
         lineStyle: {color: '#f59e0b', width: 2},
         itemStyle: {color: '#f59e0b'},
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             {offset: 0, color: 'rgba(245, 158, 11, 0.3)'},
             {offset: 1, color: 'rgba(245, 158, 11, 0.05)'}
           ])
@@ -723,7 +749,7 @@ function renderTlineChart(items, anchors, el) {
   const target = el || tlineChartRef.value
   if (!target || !items || items.length === 0) return
 
-  const chart = echarts.getInstanceByDom(target) || echarts.init(target)
+  const chart = getInstanceByDom(target) || initEChart(target)
 
   const times = items.map(d => minuteToTime(d.minute))
   const prices = items.map(d => d.last_px)
@@ -851,7 +877,7 @@ function renderTlineChart(items, anchors, el) {
         lineStyle: {color: '#3b82f6', width: 1.5},
         itemStyle: {color: '#3b82f6'},
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             {offset: 0, color: 'rgba(59, 130, 246, 0.2)'},
             {offset: 1, color: 'rgba(59, 130, 246, 0.01)'}
           ])
@@ -929,7 +955,7 @@ async function handleRzrqChart() {
 function renderRzrqChart(items, rzyeUnit, rzjlrUnit, updateTime, el) {
   const target = el || rzrqChartRef.value
   if (!target || !items || items.length === 0) return
-  const chart = echarts.getInstanceByDom(target) || echarts.init(target)
+  const chart = getInstanceByDom(target) || initEChart(target)
   const dates = items.map(i => i.date)
   const rzyeVals = items.map(i => parseFloat(i.rzye) || 0)
   const rzjlrVals = items.map(i => parseFloat(i.rzjlr) || 0)
@@ -1066,7 +1092,7 @@ function renderRzrqChart(items, rzyeUnit, rzjlrUnit, updateTime, el) {
         </template>
         <template v-if="aShareIndexes.length > 0">
           <n-divider vertical v-if="emotion"/>
-          <n-text v-for="idx in aShareIndexes" :key="idx.name" :type="getChangeType(idx.change)" strong style="font-size:13px;white-space:nowrap">
+          <n-text v-for="idx in aShareIndexes" :key="idx.name" :title="`${idx.source || '行情源待确认'} · 接收于 ${idx.receivedAt ? new Date(idx.receivedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用'}`" :type="getChangeType(idx.change)" strong style="font-size:13px;white-space:nowrap">
             {{ idx.name }}
             <n-text :type="getChangeType(idx.change)" strong style="margin-left:3px">{{ idx.lastPx?.toFixed(2) }}</n-text>
             <n-text :type="getChangeType(idx.change)" strong style="margin-left:3px">{{ formatChange(idx.change) }}</n-text>

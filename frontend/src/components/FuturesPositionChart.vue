@@ -1,7 +1,26 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
-import * as echarts from 'echarts'
+import {init as initEChart, use as useECharts, graphic} from 'echarts/core'
+import {BarChart, CandlestickChart, LineChart} from 'echarts/charts'
+import {
+  GridComponent,
+  TooltipComponent,
+  MarkLineComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+} from 'echarts/components'
+import {CanvasRenderer} from 'echarts/renderers'
 import {GetFuturesPositionTrend, GetStockKLine} from '../../wailsjs/go/main/App'
+
+useECharts([
+  BarChart, CandlestickChart, LineChart,
+  GridComponent,
+  TooltipComponent,
+  MarkLineComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  CanvasRenderer,
+])
 
 const props = defineProps({
   variety: {
@@ -44,7 +63,7 @@ const indexNames = {
 }
 
 onMounted(() => {
-  chartInstance = echarts.init(chartRef.value)
+  chartInstance = initEChart(chartRef.value)
   chartInstance.showLoading()
   loadData()
   resizeHandler = () => chartInstance && chartInstance.resize()
@@ -214,7 +233,7 @@ function render(resp, kMap) {
         showSymbol: false, smooth: true,
         lineStyle: {width: 2, color: '#f5b70a'},
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             {offset: 0, color: 'rgba(245,183,10,0.35)'},
             {offset: 1, color: 'rgba(245,183,10,0.02)'}
           ])

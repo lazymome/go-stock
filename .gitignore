@@ -129,6 +129,18 @@ frontend/tmp-tune
 # 根目录误生成的构建产物与运行时配置备份
 /go-stock
 data/settings_backup_*.json
+
+# Local analysis sandbox runtime state (source files in sandbox/ remain tracked).
+/sandbox/config.json
+/sandbox/imports/
+/outputs/toolchain/
+/outputs/go-cache/
+/outputs/npm-cache/
+/outputs/test-temp/
+/outputs/agent-sandbox/
+/outputs/mxc-validation/runtime/
+/outputs/mxc-validation/fixtures/
+/outputs/mxc-validation/denials*
 *.pdf
 docs/*.pdf
 

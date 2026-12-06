@@ -1,3 +1,5 @@
+> 本地开发分支：已移除远程程序更新、应用账号与会员门槛。当前优先完善看盘和基础功能，脚本分析沙箱暂缓，正常使用及开发无需安装 WSL2、Podman 或 MXC。见 [后续开发计划](docs/script-analysis-roadmap.md) 和 [本地开发说明](docs/local-development.md)。下面保留上游项目介绍，其中分发和会员相关描述不适用于此分支。
+
 # go-stock : 基于大语言模型的AI赋能股票分析工具
 ## ![go-stock](./build/appicon.png)
 ![GitHub Release](https://img.shields.io/github/v/release/ArvinLovegood/go-stock?link=https%3A%2F%2Fgithub.com%2FArvinLovegood%2Fgo-stock%2Freleases&link=https%3A%2F%2Fgithub.com%2FArvinLovegood%2Fgo-stock%2Freleases)

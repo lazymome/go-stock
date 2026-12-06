@@ -38,12 +38,12 @@ import {
 import sparkLine from "./stockSparkLine.vue";
 import StockLightweightKlineChart from "./StockLightweightKlineChart.vue";
 import { KLINE_MODAL_CONTENT_STYLE, KLINE_MODAL_STYLE, useKlineModalFit } from "./kline/useKlineModalFit";
-import { GetEffectiveSponsorVip } from '../../wailsjs/go/main/App'
+
 
 const message = useMessage()
 const notify = useNotification()
 
-const vipLevel = ref(0)
+
 const showKlineModal = ref(false)
 const klineStockCode = ref('')
 const klineStockName = ref('')
@@ -244,33 +244,17 @@ function toEastMoneyCode(code) {
   return c.toLowerCase()
 }
 
-async function refreshEffectiveVip() {
-  try {
-    const r = await GetEffectiveSponsorVip()
-    const active = !!r?.active
-    const lvl = Number(r?.vipLevel ?? 0)
-    vipLevel.value = active && !Number.isNaN(lvl) ? lvl : 0
-  } catch (_) {
-    vipLevel.value = 0
-  }
-}
-
 function openKlineChart(row) {
-  refreshEffectiveVip().then(() => {
-    if (vipLevel.value < 2) {
-      message.warning('查看K线仅限VIP2及以上用户使用')
-      return
-    }
+
+
     klineStockCode.value = toEastMoneyCode(row.StockCode)
     klineStockName.value = row.StockName || ''
     showKlineModal.value = true
     longStopLossPrice.value = row.StopLossPrice || 0
     longTakeProfitPrice.value = row.TakeProfitPrice || 0
     costPrice.value = row.Price || 0
-  })
+
 }
-
-
 
 function formatRowTradingTime(row) {
   const t = row.TradingTime

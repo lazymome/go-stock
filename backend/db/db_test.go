@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"go-stock/backend/models"
+	_ "go-stock/internal/testenv"
 )
 
 // 并发读写冒烟测试：验证连接池扩容 + WAL + busy_timeout 配置下，
@@ -33,9 +35,9 @@ func TestConcurrentReadWrite(t *testing.T) {
 
 	// 并发规模参照真实负载：资金流向页并发拉取 40+ 曲线 + 采集任务批量写
 	const (
-		writers       = 4
-		readers       = 8
-		itersPerGo    = 30
+		writers    = 4
+		readers    = 8
+		itersPerGo = 30
 	)
 	var wg sync.WaitGroup
 	errCh := make(chan error, writers+readers)
@@ -125,6 +127,51 @@ func TestSqliteDSN(t *testing.T) {
 		if got := sqliteDSN(c.in); got != c.want {
 			t.Errorf("sqliteDSN(%q)\n got  %s\n want %s", c.in, got, c.want)
 		}
+	}
+}
+
+func TestIsolateTestDatabasePath(t *testing.T) {
+	base := t.TempDir()
+	projectRoot := filepath.Join(base, "project")
+	runRoot := filepath.Join(base, "test-run")
+	workingDir := filepath.Join(projectRoot, "backend", "data")
+	if err := os.MkdirAll(workingDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(runRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	got, redirected, err := isolateTestDatabasePath("../../data/stock.db?_pragma=busy_timeout(5000)", runRoot, projectRoot, workingDir)
+	if err != nil {
+		t.Fatalf("isolate production-relative path: %v", err)
+	}
+	want := filepath.Join(runRoot, "data", "packages", "backend-data", "stock.db")
+	want += "?_pragma=busy_timeout(5000)"
+	if !redirected || got != want {
+		t.Fatalf("isolated path = %q, redirected = %v, want %q and true", got, redirected, want)
+	}
+
+	requestedInsideRun := filepath.Join(runRoot, "temp", "fixture.db")
+	got, redirected, err = isolateTestDatabasePath(requestedInsideRun+"?_pragma=busy_timeout(3000)", runRoot, projectRoot, workingDir)
+	if err != nil {
+		t.Fatalf("preserve run-local path: %v", err)
+	}
+	if redirected || got != requestedInsideRun+"?_pragma=busy_timeout(3000)" {
+		t.Fatalf("run-local path = %q, redirected = %v, want %q and false", got, redirected, requestedInsideRun+"?_pragma=busy_timeout(3000)")
+	}
+
+	memoryDSN := "file:test_db?mode=memory&cache=shared"
+	got, redirected, err = isolateTestDatabasePath(memoryDSN, "", "", workingDir)
+	if err != nil || redirected || got != memoryDSN {
+		t.Fatalf("memory DSN = %q, redirected = %v, err = %v", got, redirected, err)
+	}
+
+	if _, _, err := isolateTestDatabasePath("data/stock.db", projectRoot, projectRoot, workingDir); err == nil {
+		t.Fatal("test run directory inside project root was accepted")
+	}
+	if _, _, err := isolateTestDatabasePath("data/stock.db", "", projectRoot, workingDir); err == nil {
+		t.Fatal("file-backed test database without a run directory was accepted")
 	}
 }
 

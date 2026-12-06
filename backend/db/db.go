@@ -7,7 +7,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -31,6 +33,7 @@ var dbFilePath string
 
 // vacuumRunning 防止并发触发 VACUUM：VACUUM 全程独占写锁，并发执行只会相互等待并失败
 var vacuumRunning atomic.Bool
+var testDatabaseRedirectNotice sync.Once
 
 // resolveDBPath 解析数据库文件路径（空值取默认路径），并去掉 DSN 查询参数只保留文件路径。
 func resolveDBPath(path string) string {
@@ -70,6 +73,89 @@ func sqliteDSN(path string) string {
 		txLockClause
 }
 
+func isolateTestDatabasePath(sqlitePath, runRoot, projectRoot, workingDir string) (string, bool, error) {
+	if isMemorySQLiteDSN(sqlitePath) {
+		return sqlitePath, false, nil
+	}
+	if strings.TrimSpace(runRoot) == "" || strings.TrimSpace(projectRoot) == "" {
+		return "", false, fmt.Errorf("Go tests that open a file database require GO_STOCK_TEST_RUN_DIR and GO_STOCK_PROJECT_ROOT")
+	}
+
+	absRunRoot, err := filepath.Abs(runRoot)
+	if err != nil {
+		return "", false, fmt.Errorf("resolve test run directory: %w", err)
+	}
+	absProjectRoot, err := filepath.Abs(projectRoot)
+	if err != nil {
+		return "", false, fmt.Errorf("resolve project directory: %w", err)
+	}
+	if pathIsWithin(absProjectRoot, absRunRoot) {
+		return "", false, fmt.Errorf("test run directory must be outside the project tree: %s", absRunRoot)
+	}
+
+	requestedPath := strings.TrimSpace(sqlitePath)
+	if strings.HasPrefix(strings.ToLower(requestedPath), "file:") {
+		requestedPath = strings.TrimPrefix(requestedPath, "file:")
+	}
+	requestedPath = resolveDBPath(requestedPath)
+	if !filepath.IsAbs(requestedPath) {
+		requestedPath = filepath.Join(workingDir, requestedPath)
+	}
+	absRequestedPath, err := filepath.Abs(requestedPath)
+	if err != nil {
+		return "", false, fmt.Errorf("resolve requested database path: %w", err)
+	}
+	if pathIsWithin(absRunRoot, absRequestedPath) {
+		return absRequestedPath + databaseQuery(sqlitePath), false, nil
+	}
+
+	packagePath, err := filepath.Rel(absProjectRoot, workingDir)
+	if err != nil || packagePath == ".." || strings.HasPrefix(packagePath, ".."+string(filepath.Separator)) {
+		packagePath = filepath.Base(workingDir)
+	}
+	packageName := strings.ReplaceAll(filepath.Clean(packagePath), string(filepath.Separator), "-")
+	packageName = strings.Trim(packageName, " .-")
+	if packageName == "" || packageName == "." {
+		packageName = "root"
+	}
+	var safeName strings.Builder
+	for _, r := range packageName {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			safeName.WriteRune(r)
+		} else {
+			safeName.WriteByte('-')
+		}
+	}
+	return filepath.Join(absRunRoot, "data", "packages", safeName.String(), "stock.db") + databaseQuery(sqlitePath), true, nil
+}
+
+func isMemorySQLiteDSN(sqlitePath string) bool {
+	lowerPath := strings.ToLower(sqlitePath)
+	return strings.HasPrefix(lowerPath, "file:") && strings.Contains(lowerPath, "mode=memory")
+}
+
+func databaseQuery(sqlitePath string) string {
+	if queryIndex := strings.Index(sqlitePath, "?"); queryIndex >= 0 {
+		return sqlitePath[queryIndex:]
+	}
+	return ""
+}
+
+func pathIsWithin(root, candidate string) bool {
+	relative, err := filepath.Rel(root, candidate)
+	if err != nil || filepath.IsAbs(relative) {
+		return false
+	}
+	return relative == "." || relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+func isGoTestProcess() bool {
+	if runtime.GOOS == "windows" {
+		return strings.HasSuffix(strings.ToLower(os.Args[0]), ".test.exe")
+	}
+	return strings.HasSuffix(os.Args[0], ".test")
+}
+
 func Init(sqlitePath string) {
 	dbLogger := logger.New(
 		log.New(os.Stdout, "\r\n", log.LstdFlags),
@@ -81,6 +167,30 @@ func Init(sqlitePath string) {
 			LogLevel:                  logger.Silent,
 		},
 	)
+	if isGoTestProcess() {
+		if os.Getenv("GO_STOCK_TEST_MODE") != "1" && !isMemorySQLiteDSN(sqlitePath) {
+			log.Fatalf("refusing file-backed database in Go test process; run tests through scripts/run-tests.ps1")
+		}
+		workingDir, err := os.Getwd()
+		if err != nil {
+			log.Fatalf("resolve Go test working directory: %v", err)
+		}
+		isolatedPath, redirected, err := isolateTestDatabasePath(
+			sqlitePath,
+			os.Getenv("GO_STOCK_TEST_RUN_DIR"),
+			os.Getenv("GO_STOCK_PROJECT_ROOT"),
+			workingDir,
+		)
+		if err != nil {
+			log.Fatalf("refusing unsafe Go test database path %q: %v", sqlitePath, err)
+		}
+		if redirected {
+			testDatabaseRedirectNotice.Do(func() {
+				log.Printf("Go test database path %q redirected to isolated run data at %q", sqlitePath, isolatedPath)
+			})
+		}
+		sqlitePath = isolatedPath
+	}
 	// 空值改用统一的可写数据目录，不再依赖进程工作目录：
 	// macOS 双击 .app 启动时 cwd 为只读的 "/"，相对路径会导致打不开库并 exit(1)。
 	if strings.TrimSpace(sqlitePath) == "" {

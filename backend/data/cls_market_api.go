@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -98,11 +99,13 @@ func (a *ClsMarketApi) GetMarketEmotion() (*MarketEmotion, error) {
 
 // IndexQuoteItem 指数行情
 type IndexQuoteItem struct {
-	SecuCode string  `json:"secu_code"` // 指数代码
-	SecuName string  `json:"secu_name"` // 指数名称
-	LastPx   float64 `json:"last_px"`   // 最新价格
-	Change   float64 `json:"change"`    // 涨跌幅(小数, 如0.0152=1.52%)
-	ChangePx float64 `json:"change_px"` // 涨跌点数
+	SecuCode   string  `json:"secu_code"` // 指数代码
+	SecuName   string  `json:"secu_name"` // 指数名称
+	LastPx     float64 `json:"last_px"`   // 最新价格
+	Change     float64 `json:"change"`    // 涨跌幅(小数, 如0.0152=1.52%)
+	ChangePx   float64 `json:"change_px"` // 涨跌点数
+	Source     string  `json:"source"`
+	ReceivedAt string  `json:"receivedAt"`
 }
 
 // GetIndexQuotes 获取A股主要指数行情（来源于财联社首页API）
@@ -290,4 +293,309 @@ func (a *ClsMarketApi) httpGet(url string) ([]byte, error) {
 	defer resp.Body.Close()
 
 	return io.ReadAll(resp.Body)
+}
+
+// MarketTurnoverStats 大盘量能诊断统计（实时成交额、较上日、全天预测、5日/60日均额）
+type MarketTurnoverStats struct {
+	Date             string  `json:"date"`             // 交易日期 YYYY-MM-DD
+	TotalBalance     float64 `json:"totalBalance"`     // 今日实时两市成交额(元)
+	PrevBalance      float64 `json:"prevBalance"`      // 上一交易日全天/同刻成交额(元)
+	BalanceChange    float64 `json:"balanceChange"`    // 较上一日增减(元)
+	BalanceChangePct float64 `json:"balanceChangePct"` // 较上一日增减百分比(%)
+	PredictedBalance float64 `json:"predictedBalance"` // 预测全天成交额(元)
+	Avg5dBalance     float64 `json:"avg5dBalance"`     // 近5个已完成交易日均额(元)
+	Avg60dBalance    float64 `json:"avg60dBalance"`    // 近60个已完成交易日均额(元)
+	ElapsedMinutes   int     `json:"elapsedMinutes"`   // 今日已交易分钟数(0..240)
+	IsTradingSession bool    `json:"isTradingSession"` // 当前是否处于盘中动态预测态
+}
+
+type histTurnoverAvgCache struct {
+	dateKey   string
+	avg5d     float64
+	avg60d    float64
+	expiresAt time.Time
+}
+
+var (
+	turnoverAvgMu    sync.RWMutex
+	turnoverAvgCache histTurnoverAvgCache
+)
+
+// CumulativeIntradayTurnoverShare 返回 A 股已开盘 elapsedMinutes (1..240) 对应的历史平均累计成交额占比 (0..1]
+// 采用经典的 A 股 U 型分时量比曲线（早盘冲高、午盘回落、尾盘抢筹），避免开盘初期简单除以分钟数导致严重高估。
+func CumulativeIntradayTurnoverShare(elapsedMinutes int) float64 {
+	if elapsedMinutes <= 0 {
+		return 0
+	}
+	if elapsedMinutes >= 240 {
+		return 1.0
+	}
+	// 分段区间定义: [截止分钟, 区间长度, 该区间占全天成交额权重]
+	// 0-30m(9:30-10:00): 24% | 30-60m(10:00-10:30): 14% | 60-120m(10:30-11:30): 18%
+	// 120-180m(13:00-14:00): 18% | 180-210m(14:00-14:30): 11% | 210-240m(14:30-15:00): 15%
+	segments := []struct {
+		endMin int
+		span   int
+		weight float64
+	}{
+		{30, 30, 0.24},
+		{60, 30, 0.14},
+		{120, 60, 0.18},
+		{180, 60, 0.18},
+		{210, 30, 0.11},
+		{240, 30, 0.15},
+	}
+	acc := 0.0
+	prevEnd := 0
+	for _, seg := range segments {
+		if elapsedMinutes >= seg.endMin {
+			acc += seg.weight
+			prevEnd = seg.endMin
+			continue
+		}
+		inSeg := elapsedMinutes - prevEnd
+		if inSeg > 0 {
+			acc += seg.weight * (float64(inSeg) / float64(seg.span))
+		}
+		break
+	}
+	if acc < 0.015 {
+		return 0.015
+	}
+	if acc > 1.0 {
+		return 1.0
+	}
+	return acc
+}
+
+// EstimateFullDayTurnover 根据当前累计成交额与已交易分钟数推算全天成交额
+func EstimateFullDayTurnover(currentBalance float64, elapsedMinutes int) float64 {
+	if currentBalance <= 0 {
+		return 0
+	}
+	if elapsedMinutes <= 0 || elapsedMinutes >= 240 {
+		return currentBalance
+	}
+	share := CumulativeIntradayTurnoverShare(elapsedMinutes)
+	if share <= 0 {
+		return currentBalance
+	}
+	return currentBalance / share
+}
+
+// ComputeHistoricalAvgTurnover 根据上证与深证日K序列按日期对齐求和，计算 5日 与 60日 均额（剔除 excludeDate 未收盘当日）
+func ComputeHistoricalAvgTurnover(shRows, szRows []KLineData, excludeDate string) (avg5d float64, avg60d float64) {
+	daySum := make(map[string]float64, len(shRows)+len(szRows))
+	dayHit := make(map[string]int, len(shRows)+len(szRows))
+	addRows := func(rows []KLineData) {
+		for _, r := range rows {
+			d := strings.TrimSpace(r.Day)
+			if len(d) >= 10 {
+				d = strings.ReplaceAll(d[:10], "/", "-")
+			}
+			if d == "" || (excludeDate != "" && d == excludeDate) {
+				continue
+			}
+			amt := toFloatOrZero(r.Amount)
+			if amt <= 0 {
+				continue
+			}
+			daySum[d] += amt
+			dayHit[d]++
+		}
+	}
+	addRows(shRows)
+	addRows(szRows)
+
+	dates := make([]string, 0, len(daySum))
+	for d, cnt := range dayHit {
+		// 优先取沪深两市均具备数据的交易日；若仅单边有值则仅在无双边数据时兜底
+		if cnt >= 2 && daySum[d] > 0 {
+			dates = append(dates, d)
+		}
+	}
+	if len(dates) == 0 {
+		for d, val := range daySum {
+			if val > 0 {
+				dates = append(dates, d)
+			}
+		}
+	}
+	if len(dates) == 0 {
+		return 0, 0
+	}
+	// 升序后从最近交易日向前取均值
+	for i := 0; i < len(dates)-1; i++ {
+		for j := i + 1; j < len(dates); j++ {
+			if dates[i] < dates[j] {
+				dates[i], dates[j] = dates[j], dates[i]
+			}
+		}
+	}
+	calcMean := func(limit int) float64 {
+		n := len(dates)
+		if n > limit {
+			n = limit
+		}
+		if n == 0 {
+			return 0
+		}
+		var total float64
+		for i := 0; i < n; i++ {
+			total += daySum[dates[i]]
+		}
+		return total / float64(n)
+	}
+	return calcMean(5), calcMean(60)
+}
+
+func elapsedMinutesFromHHMM(hhmm int) int {
+	h := hhmm / 100
+	m := hhmm % 100
+	totalMin := h*60 + m
+	openMorning := 9*60 + 30
+	closeMorning := 11*60 + 30
+	openAfternoon := 13 * 60
+	closeAfternoon := 15 * 60
+
+	if totalMin <= openMorning {
+		return 1
+	}
+	if totalMin <= closeMorning {
+		return totalMin - openMorning
+	}
+	if totalMin < openAfternoon {
+		return 120
+	}
+	if totalMin <= closeAfternoon {
+		return 120 + (totalMin - openAfternoon)
+	}
+	return 240
+}
+
+// isTradingSessionHHMM reports whether a market timestamp is inside either
+// continuous A-share trading session. The lunch break is not an active session.
+func isTradingSessionHHMM(hhmm int) bool {
+	h := hhmm / 100
+	m := hhmm % 100
+	totalMin := h*60 + m
+	return totalMin >= 9*60+30 && totalMin < 11*60+30 ||
+		totalMin >= 13*60 && totalMin < 15*60
+}
+
+func (a *ClsMarketApi) getCachedHistoricalTurnoverAvgs(excludeDate string) (float64, float64) {
+	now := time.Now()
+	turnoverAvgMu.RLock()
+	if turnoverAvgCache.dateKey == excludeDate && now.Before(turnoverAvgCache.expiresAt) && turnoverAvgCache.avg5d > 0 {
+		a5, a60 := turnoverAvgCache.avg5d, turnoverAvgCache.avg60d
+		turnoverAvgMu.RUnlock()
+		return a5, a60
+	}
+	turnoverAvgMu.RUnlock()
+
+	cfg := GetSettingConfig()
+	kApi := NewEastMoneyKLineApi(cfg)
+	var shRows, szRows []KLineData
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if p := kApi.GetDayKLine("000001.SH", 70); p != nil {
+			shRows = *p
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		if p := kApi.GetDayKLine("399001.SZ", 70); p != nil {
+			szRows = *p
+		}
+	}()
+	wg.Wait()
+
+	avg5, avg60 := ComputeHistoricalAvgTurnover(shRows, szRows, excludeDate)
+	if avg5 > 0 {
+		turnoverAvgMu.Lock()
+		turnoverAvgCache = histTurnoverAvgCache{
+			dateKey:   excludeDate,
+			avg5d:     avg5,
+			avg60d:    avg60,
+			expiresAt: now.Add(10 * time.Minute),
+		}
+		turnoverAvgMu.Unlock()
+	}
+	return avg5, avg60
+}
+
+// GetMarketTurnoverStats 汇总获取今日实时两市成交额、同刻较上日增减、预测全天成交额及 5日/60日均额
+func (a *ClsMarketApi) GetMarketTurnoverStats() (*MarketTurnoverStats, error) {
+	tline, err := a.GetIndexTline("")
+	if err != nil || tline == nil {
+		return nil, err
+	}
+	elapsed := len(tline.Items)
+	if elapsed > 0 {
+		lastMin := tline.Items[len(tline.Items)-1].Minute
+		byClock := elapsedMinutesFromHHMM(lastMin)
+		if byClock > elapsed {
+			elapsed = byClock
+		}
+	}
+	if elapsed > 240 {
+		elapsed = 240
+	}
+
+	isSession := elapsed > 0 && elapsed < 240
+	if len(tline.Items) > 0 {
+		isSession = isTradingSessionHHMM(tline.Items[len(tline.Items)-1].Minute) && elapsed < 240
+	}
+	// 若盘中未收盘，回溯上一交易日“同一分钟进度”的成交额做同口径对比，避免拿半天成交额对比昨天全天导致失真
+	samePeriodPrev := tline.PrevBalance
+	if isSession && tline.Date != "" {
+		if parsedDate, pErr := time.Parse("2006-01-02", tline.Date); pErr == nil {
+			for i := 1; i <= 7; i++ {
+				prevDateStr := parsedDate.AddDate(0, 0, -i).Format("20060102")
+				prevItems := a.fetchTlineData(prevDateStr)
+				if len(prevItems) > 0 {
+					limit := len(tline.Items)
+					if limit > len(prevItems) {
+						limit = len(prevItems)
+					}
+					var sum float64
+					for k := 0; k < limit; k++ {
+						sum += prevItems[k].BusinessBalance
+					}
+					if sum > 0 {
+						samePeriodPrev = sum
+					}
+					break
+				}
+			}
+		}
+	}
+
+	change := tline.TotalBalance - samePeriodPrev
+	changePct := 0.0
+	if samePeriodPrev > 0 {
+		changePct = change / samePeriodPrev * 100
+	}
+	predicted := EstimateFullDayTurnover(tline.TotalBalance, elapsed)
+
+	excludeDate := ""
+	if isSession {
+		excludeDate = tline.Date
+	}
+	avg5d, avg60d := a.getCachedHistoricalTurnoverAvgs(excludeDate)
+
+	return &MarketTurnoverStats{
+		Date:             tline.Date,
+		TotalBalance:     tline.TotalBalance,
+		PrevBalance:      samePeriodPrev,
+		BalanceChange:    change,
+		BalanceChangePct: changePct,
+		PredictedBalance: predicted,
+		Avg5dBalance:     avg5d,
+		Avg60dBalance:    avg60d,
+		ElapsedMinutes:   elapsed,
+		IsTradingSession: isSession,
+	}, nil
 }

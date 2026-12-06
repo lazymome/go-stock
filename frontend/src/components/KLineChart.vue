@@ -1,9 +1,37 @@
 <script setup>
 
 import {GetStockKLine} from "../../wailsjs/go/main/App";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts} from "echarts/core";
+import {BarChart, CandlestickChart, LineChart} from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  VisualMapPiecewiseComponent,
+} from "echarts/components";
+import {CanvasRenderer} from "echarts/renderers";
 import {onMounted, ref} from "vue";
 import _ from "lodash";
+
+useECharts([
+  BarChart, CandlestickChart, LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  VisualMapPiecewiseComponent,
+  CanvasRenderer,
+]);
+
 const { code,stockName,darkTheme,kDays ,chartHeight} = defineProps({
   code: {
     type: String,
@@ -38,7 +66,7 @@ onMounted(() => {
 
 function  handleKLine(code,stockName){
   console.log("handleKLine",code,stockName)
-  const chart = echarts.init(kLineChartRef.value);
+  const chart = initEChart(kLineChartRef.value);
   chart.showLoading()
   GetStockKLine(code,stockName,365).then(result => {
     //console.log("GetStockKLine",result)

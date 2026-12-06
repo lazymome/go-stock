@@ -1,0 +1,14 @@
+# Deferred script-analysis image; not required by normal application builds.
+# See docs/script-analysis-roadmap.md before resuming integration.
+FROM python:3.12-slim-bookworm
+RUN pip install --no-cache-dir numpy==2.1.3 pandas==2.2.3 matplotlib==3.9.2 openpyxl==3.1.5 \
+    && mkdir -p /opt/go-stock /workspace /inputs \
+    && chown 1000:1000 /workspace /inputs
+COPY helper.py /opt/go-stock/helper.py
+COPY test_helper.py /opt/go-stock/test_helper.py
+RUN python -I -m unittest discover -s /opt/go-stock -p test_helper.py
+LABEL io.go-stock.analysis-image="1"
+USER 1000:1000
+WORKDIR /workspace
+ENV PYTHONNOUSERSITE=1 MPLCONFIGDIR=/tmp/matplotlib
+ENTRYPOINT ["/usr/local/bin/python", "-I"]

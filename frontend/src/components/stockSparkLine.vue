@@ -1,7 +1,13 @@
 <script setup>
 import {onMounted, onBeforeUnmount, ref, watch} from "vue";
-import * as echarts from 'echarts';
+import {init as initEChart, use as useECharts, graphic} from 'echarts/core';
+import {LineChart} from 'echarts/charts';
+import {GridComponent, TooltipComponent} from 'echarts/components';
+import {CanvasRenderer} from 'echarts/renderers';
 import {GetStockMinutePriceLineData} from "../../wailsjs/go/main/App"; // 如果您使用多个组件，请将此样式导入放在您的主文件中
+
+useECharts([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+
 const {idSuffix,stockCode,stockName,lastPrice,openPrice,darkTheme} = defineProps({
   idSuffix: {
     type: String,
@@ -34,6 +40,7 @@ const chart = ref(null)
 let loadSeq = 0
 let resizeObserver = null
 let intersectionObserver = null
+const sourceMeta = ref('行情源待确认 · 接收时间不可用')
 
 async function setChartData() {
   if (!chart.value) return
@@ -41,7 +48,9 @@ async function setChartData() {
   try {
     const result = await GetStockMinutePriceLineData(stockCode, stockName)
     if (seq !== loadSeq || !chart.value) return
-    const priceData = result.priceData
+    const priceData = result.priceData || []
+    const receivedAt = result.receivedAt ? new Date(result.receivedAt).toLocaleString('zh-CN', { hour12: false }) : '时间不可用'
+    sourceMeta.value = `${result.source || '行情源待确认'} · 数据时间 ${result.date || '未提供'} · 接收于 ${receivedAt}`
     let category = []
     let price = []
     let min = 0
@@ -112,7 +121,7 @@ async function setChartData() {
             color: lastPrice > openPrice ? 'rgba(245, 0, 0, 1)' : 'rgb(6,251,10)'
           },
           areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{
+            color: new graphic.LinearGradient(0, 0, 0, 1, [{
               offset: 0,
               color: lastPrice > openPrice ? 'rgba(245, 0, 0, 1)' : 'rgba(6,251,10, 1)'
             }, {
@@ -131,7 +140,7 @@ async function setChartData() {
 
 function activate() {
   if (chart.value || !chartRef.value) return
-  chart.value = echarts.init(chartRef.value)
+  chart.value = initEChart(chartRef.value)
   setChartData()
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => chart.value?.resize())
@@ -169,7 +178,7 @@ watch(
       series: [{
         lineStyle: { color: up ? 'rgba(245, 0, 0, 1)' : 'rgb(6,251,10)' },
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: up ? 'rgba(245, 0, 0, 1)' : 'rgba(6,251,10, 1)' },
             { offset: 1, color: up ? 'rgba(245, 0, 0, 0.25)' : 'rgba(6,251,10, 0.25)' },
           ]),
@@ -189,6 +198,6 @@ onBeforeUnmount(() => {
 
 </script>
 <template>
-<div ref="chartRef" style="height: 20px;width: 100%" :id="'sparkLine'+stockCode+idSuffix">
+<div ref="chartRef" :title="sourceMeta" style="height: 20px;width: 100%" :id="'sparkLine'+stockCode+idSuffix">
 </div>
 </template>

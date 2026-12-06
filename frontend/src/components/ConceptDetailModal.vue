@@ -2,7 +2,30 @@
 import {ref, watch, computed, nextTick, onBeforeUnmount} from 'vue'
 import {ConceptDetail, ConceptKLine, ConceptRealHead, ConceptStocks, FindConceptCodeByName, GetAllConceptPlates, GetConfig} from "../../wailsjs/go/main/App"
 import {useMessage} from "naive-ui"
-import * as echarts from 'echarts'
+import {init as initEChart, use as useECharts} from 'echarts/core'
+import type {ECharts} from 'echarts/core'
+import type {EChartsOption} from 'echarts'
+import {BarChart, CandlestickChart} from 'echarts/charts'
+import {
+  GridComponent,
+  TooltipComponent,
+  TitleComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+} from 'echarts/components'
+import {CanvasRenderer} from 'echarts/renderers'
+
+useECharts([
+  BarChart, CandlestickChart,
+  GridComponent,
+  TooltipComponent,
+  TitleComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  CanvasRenderer,
+])
 
 interface ConceptMarket {
   open: string
@@ -78,7 +101,7 @@ const marketData = ref<ConceptMarket | null>(null)
 const darkTheme = ref(false)
 const klineRange = ref<number>(120) // 默认展示最近120根K线
 const chartRef = ref<HTMLElement | null>(null)
-let chart: echarts.ECharts | null = null
+let chart: ECharts | null = null
 
 // 成分股分页数据
 const stocks = ref<any[]>([])
@@ -258,7 +281,7 @@ function formatDate(d: string): string {
 function renderKLine() {
   if (!chartRef.value || !klineData.value || !klineData.value.kLines?.length) return
   if (!chart) {
-    chart = echarts.init(chartRef.value)
+    chart = initEChart(chartRef.value)
   }
 
   const all = klineData.value.kLines
@@ -277,7 +300,7 @@ function renderKLine() {
   const bgColor = darkTheme.value ? '#1a1a2e' : '#fff'
   const gridColor = darkTheme.value ? '#2a2a3e' : '#e6e6e6'
 
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     backgroundColor: bgColor,
     animation: false,
     title: {

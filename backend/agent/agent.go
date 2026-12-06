@@ -378,28 +378,18 @@ func splitStaticAndDynamicTools(allTools []tool.BaseTool) (staticTools, dynamicT
 // 设计决策：
 //   - Instruction 留空使用内置默认 prompt（含 write_todos/task 使用指引），股票领域知识
 //     通过 messages[0] 系统消息注入，模型同时获得工具使用指引和领域专业知识。
-//   - 始终启用文件系统 Backend（ls/read_file/write_file/edit_file/glob/grep）、StreamingShell
-//     （execute）与 skill 中间件（渐进式展示），保证 DeepAgents 具备完整文件/工程能力。
+//   - 当前阶段只保留技能文本、行情工具、规划和委派；脚本分析另列后续开发。
+//     不探测沙箱、不注册通用文件/Shell 工具，亦不回退宿主执行。
 //   - 保留 write_todos（任务规划）和 general-purpose 子代理（上下文隔离委派）。
 //   - 自定义股票工具与内置工具自动合并，无需排除内置工具名。
 func createDeepAgent(ctx context.Context, chatModel model.ToolCallingChatModel, allTools []tool.BaseTool, aiConfig data.AIConfig) (*Instance, error) {
-	// 文件系统沙箱根：可执行文件所在目录，桌面应用启动时即为 go-stock 根目录
+	// 脚本沙箱暂停接入，详见 docs/script-analysis-roadmap.md。
+	// 本地根目录仅用于已有技能和摘要配置，不向模型开放通用文件权限。
 	rootDir := deepAgentRootDir()
-	fsBackend := tools.NewLocalFilesystemBackend(rootDir)
-	streamingShell := tools.NewLocalStreamingShell(rootDir, 60*time.Second)
-	// GO_STOCK_SHELL_READONLY=1/true 开启只读模式：禁止重定向写入与变更命令，
-	// 适合仅需代码/数据分析的纯查询场景；构建、测试等需写文件的场景不要开启。
-	if v := strings.TrimSpace(os.Getenv("GO_STOCK_SHELL_READONLY")); v == "1" || strings.EqualFold(v, "true") {
-		streamingShell = streamingShell.WithReadOnly()
-		logger.SugaredLogger.Infof("DeepAgents Shell 只读模式已启用（GO_STOCK_SHELL_READONLY=%s）", v)
-	}
-
-	logger.SugaredLogger.Infof("DeepAgents 启用文件系统与 Shell: fs_root=%s, %s",
-		fsBackend.RootDir(), streamingShell.ShellInfo())
 
 	var handlers []adk.TypedChatModelAgentMiddleware[*schema.Message]
 	// 构建 skill 中间件：组合文件系统技能（SKILL.md）与数据库技能（models.Skill）
-	if skillHandler := buildSkillMiddleware(ctx, fsBackend, rootDir); skillHandler != nil {
+	if skillHandler := buildSkillMiddleware(ctx, tools.NewLocalFilesystemBackend(filepath.Join(rootDir, "skills")), rootDir); skillHandler != nil {
 		handlers = append(handlers, skillHandler)
 		logger.SugaredLogger.Infof("DeepAgents 启用 skill 中间件（渐进式展示）")
 	}
@@ -452,10 +442,8 @@ func createDeepAgent(ctx context.Context, chatModel model.ToolCallingChatModel, 
 			},
 		},
 		MaxIteration: maxStep,
-		// 始终挂载文件系统与 Shell，DeepAgents 具备完整文件/工程能力。
-		Backend:        fsBackend,
-		StreamingShell: streamingShell,
-		Handlers:       handlers,
+		// 刻意不设置 Backend / StreamingShell：基础功能无需脚本运行时。
+		Handlers: handlers,
 		// 保留 write_todos（任务规划）和 general-purpose 子代理（上下文隔离委派）。
 	})
 	if err != nil {
@@ -482,6 +470,7 @@ func buildSkillMiddleware(ctx context.Context, fsBackend *tools.LocalFilesystemB
 	// （eino 内置的 filesystemBackend 遇到任意一个坏技能会让 List/Get 返回错误，
 	//  经 Info() 传播到 NewToolNode 导致整个 Agent 工具列表构建失败。）
 	fileBackend := newTolerantSkillBackend(fsBackend, skillsDir)
+	// 当前没有容器文件系统，不把技能目录显示成不存在的 /inputs/skills。
 
 	// 检查是否有可用技能（格式错误的技能已被跳过，详见 tolerantSkillBackend.List）
 	matters, err := fileBackend.List(ctx)

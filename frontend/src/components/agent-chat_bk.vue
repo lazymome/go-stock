@@ -56,7 +56,7 @@ const isShowToBottom = ref(false);
 
 const icon = ref('https://raw.githubusercontent.com/ArvinLovegood/go-stock/master/build/appicon.png');
 import {darkTheme, NAvatar, NImage} from "naive-ui";
-import {ChatWithAgent, GetConfig, GetSponsorInfo, GetVersionInfo} from "../../wailsjs/go/main/App";
+import {ChatWithAgent, GetConfig,  GetVersionInfo} from "../../wailsjs/go/main/App";
 import {EventsOff, EventsOn} from '../../wailsjs/runtime'
 import 'tdesign-vue-next/es/style/index.css';
 
@@ -179,8 +179,6 @@ const inputEnter = function (inputValue) {
   handleData(inputValue);
   ChatWithAgent(inputValue,1,0)
 };
-
-
 
 const fetchSSE = async (fetchFn, options) => {
   const response = await fetchFn();

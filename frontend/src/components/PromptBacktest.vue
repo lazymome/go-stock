@@ -136,7 +136,19 @@ import {
   GetPromptBacktestTaskDetail, GetPromptBacktestTaskList, GetPromptTemplates
 } from '../../wailsjs/go/main/App'
 import {EventsOn, EventsOff} from '../../wailsjs/runtime'
-import * as echarts from 'echarts'
+import {init as initEChart, use as useECharts} from 'echarts/core'
+import {LineChart} from 'echarts/charts'
+import {GridComponent, TooltipComponent, LegendPlainComponent, TitleComponent} from 'echarts/components'
+import {CanvasRenderer} from 'echarts/renderers'
+
+useECharts([
+  LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  CanvasRenderer,
+])
 
 const message = useMessage()
 const dialog = useDialog()
@@ -320,7 +332,7 @@ function renderCompareChart() {
     compareChart.dispose()
     compareChart = null
   }
-  compareChart = echarts.init(el)
+  compareChart = initEChart(el)
   const series = []
   for (const s of detail.value.stats) {
     if (!s.curve || !s.curve.length) continue

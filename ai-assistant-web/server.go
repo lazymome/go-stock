@@ -4,13 +4,16 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"fmt"
 	"go-stock/backend/apppath"
 	"go-stock/backend/data"
 	"go-stock/backend/db"
 	"go-stock/backend/logger"
 	"go-stock/backend/models"
 	"io/fs"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -42,11 +45,6 @@ type sessionSaveRequest struct {
 	Messages  []models.AiAssistantMessage `json:"messages"`
 }
 
-type shareRequest struct {
-	Text  string `json:"text"`
-	Title string `json:"title"`
-}
-
 // Start 在当前进程内启动 ai-assistant-web 服务（阻塞，适合放在 goroutine 中）。
 func Start() error {
 	checkDir(apppath.DataDir())
@@ -63,12 +61,10 @@ func Start() error {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/api/health", a.health)
-	mux.HandleFunc("/api/vip-status", a.vipStatus)
 	mux.HandleFunc("/api/ai-configs", a.getAIConfigs)
 	mux.HandleFunc("/api/prompts", a.getPrompts)
 	mux.HandleFunc("/api/session", a.session)
 	mux.HandleFunc("/api/chat/summary-stream", a.summaryChatStream)
-	mux.HandleFunc("/api/share", a.shareText)
 
 	subFS, err := fs.Sub(staticFS, "static")
 	if err != nil {
@@ -77,7 +73,10 @@ func Start() error {
 	staticServer := http.FileServer(http.FS(subFS))
 	mux.Handle("/", staticServer)
 
-	addr := getAddr()
+	addr, err := getAddr()
+	if err != nil {
+		return err
+	}
 	logger.SugaredLogger.Infof("ai-assistant-web started at: %s", addr)
 	return http.ListenAndServe(addr, withCORS(mux))
 }
@@ -89,49 +88,7 @@ func (a *app) health(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-func (a *app) vipStatus(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
-	level, active := data.EffectiveSponsorVipLevel()
-	ok := active && level >= 2
-	payload := map[string]any{
-		"ok":       ok,
-		"vipLevel": level,
-		"active":   active,
-	}
-	if !ok {
-		payload["message"] = vipDeniedMessage(level, active)
-	}
-	writeJSON(w, http.StatusOK, payload)
-}
-
-func vipDeniedMessage(level int, active bool) string {
-	if !active && level > 0 {
-		return "检测到赞助信息，但当前不在 VIP 有效期内或尚未到授权生效时间。请在 go-stock 客户端「关于」确认赞助状态。"
-	}
-	return "go-stock AI 助手（Web）仅对 VIP2 及以上有效赞助用户开放。请在 go-stock 桌面客户端「关于」页面填写赞助码后，使用与本机相同的 data 目录启动服务。"
-}
-
-func requireVip2(w http.ResponseWriter) bool {
-	level, active := data.EffectiveSponsorVipLevel()
-	if active && level >= 2 {
-		return true
-	}
-	writeJSON(w, http.StatusForbidden, map[string]any{
-		"code":     "VIP2_REQUIRED",
-		"message":  vipDeniedMessage(level, active),
-		"vipLevel": level,
-		"active":   active,
-	})
-	return false
-}
-
 func (a *app) getAIConfigs(w http.ResponseWriter, _ *http.Request) {
-	if !requireVip2(w) {
-		return
-	}
 	cfgs := data.GetSettingConfig().AiConfigs
 	resp := make([]aiConfigResp, 0, len(cfgs))
 	for _, c := range cfgs {
@@ -146,9 +103,6 @@ func (a *app) getAIConfigs(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *app) getPrompts(w http.ResponseWriter, r *http.Request) {
-	if !requireVip2(w) {
-		return
-	}
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	promptType := strings.TrimSpace(r.URL.Query().Get("type"))
 	res := data.NewPromptTemplateApi().GetPromptTemplates(name, promptType)
@@ -156,9 +110,6 @@ func (a *app) getPrompts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) session(w http.ResponseWriter, r *http.Request) {
-	if !requireVip2(w) {
-		return
-	}
 	switch r.Method {
 	case http.MethodGet:
 		sessionId := r.URL.Query().Get("sessionId")
@@ -187,9 +138,6 @@ func (a *app) session(w http.ResponseWriter, r *http.Request) {
 func (a *app) summaryChatStream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
-	if !requireVip2(w) {
 		return
 	}
 
@@ -265,61 +213,6 @@ func (a *app) summaryChatStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *app) shareText(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
-	if !requireVip2(w) {
-		return
-	}
-	var req shareRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
-		return
-	}
-	req.Text = strings.TrimSpace(req.Text)
-	req.Title = strings.TrimSpace(req.Title)
-	if req.Text == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "内容为空"})
-		return
-	}
-	if req.Title == "" {
-		req.Title = "AI助手"
-	}
-	analysisTime := time.Now().Format("2006/01/02")
-	// 上传地址：广场服务地址为固定配置（定制版不可修改），
-	// 主地址网络层不可用（超时/连接失败）时自动回退备用地址，见 data.PromptPlazaApiBases。
-	uploadBase := strings.TrimSpace(data.GetSettingConfig().PromptPlazaApiBase)
-	uploadClient := data.CreateHTTPClientWithTimeout(15 * time.Second)
-	var (
-		uploadResp string
-		uploadErr  error
-	)
-	for _, b := range data.PromptPlazaApiBases(uploadBase) {
-		uploadURL := strings.TrimSuffix(b, "/") + "/upload"
-		resp, err := uploadClient.R().SetHeader("ua-x", "go-stock").SetFormData(map[string]string{
-			"text":         req.Text,
-			"stockCode":    req.Title,
-			"stockName":    req.Title,
-			"analysisTime": analysisTime,
-		}).Post(uploadURL)
-		if err != nil {
-			uploadErr = err
-			logger.SugaredLogger.Warnf("分享上传失败，尝试下一个地址：%s | err=%v", uploadURL, err)
-			continue
-		}
-		uploadResp = resp.String()
-		uploadErr = nil
-		break
-	}
-	if uploadErr != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": uploadErr.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"message": uploadResp})
-}
-
 func parseHistory(historyJSON string) []map[string]interface{} {
 	historyJSON = strings.TrimSpace(historyJSON)
 	if historyJSON == "" {
@@ -355,12 +248,21 @@ func autoMigrate() {
 	db.Dao.AutoMigrate(&models.AiAssistantSession{})
 }
 
-func getAddr() string {
+func getAddr() (string, error) {
 	addr := strings.TrimSpace(os.Getenv("AI_ASSISTANT_WEB_ADDR"))
 	if addr == "" {
-		addr = ":18888"
+		addr = "127.0.0.1:18888"
 	}
-	return addr
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || !loopbackHost(host) {
+		return "", fmt.Errorf("Web 助手只允许本机地址，例如 127.0.0.1:18888")
+	}
+	return addr, nil
+}
+
+func loopbackHost(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
 func checkDir(dir string) {
@@ -377,9 +279,29 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 
 func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil || !loopbackHost(host) {
+			http.Error(w, "仅允许本机访问", http.StatusForbidden)
+			return
+		}
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			http.Error(w, "拒绝跨站请求", http.StatusForbidden)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" {
+			u, e := url.Parse(origin)
+			if e != nil || u.Scheme != "http" || u.Host != r.Host || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+				http.Error(w, "拒绝跨源请求", http.StatusForbidden)
+				return
+			}
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && strings.Split(r.Header.Get("Content-Type"), ";")[0] != "application/json" {
+			http.Error(w, "需要 JSON 请求", http.StatusUnsupportedMediaType)
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		w.Header().Set("X-Frame-Options", "DENY")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

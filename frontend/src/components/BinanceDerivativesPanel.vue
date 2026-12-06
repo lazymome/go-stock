@@ -3,7 +3,13 @@
 // 未平仓量（OI）曲线、多空比曲线。数据来自 /fapi/v1/premiumIndex、/futures/data/* 等端点。
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {GetBinanceFuturesDerivatives} from "../../wailsjs/go/main/App";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts} from "echarts/core";
+import type {ECharts} from "echarts/core";
+import {LineChart} from "echarts/charts";
+import {GridComponent, TooltipComponent, MarkLineComponent} from "echarts/components";
+import {CanvasRenderer} from "echarts/renderers";
+
+useECharts([LineChart, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer]);
 
 const props = defineProps({
   symbol: {type: String, default: ''},
@@ -27,8 +33,8 @@ const now = ref(Date.now())
 
 const oiRef = ref<HTMLElement | null>(null)
 const lsRef = ref<HTMLElement | null>(null)
-let oiChart: echarts.ECharts | null = null
-let lsChart: echarts.ECharts | null = null
+let oiChart: ECharts | null = null
+let lsChart: ECharts | null = null
 let clock: any = null
 
 function num(v: any): number {
@@ -111,7 +117,7 @@ function renderCharts() {
   const oiValues = points.map((p: any) => num(p.value))
 
   if (oiRef.value) {
-    if (!oiChart) oiChart = echarts.init(oiRef.value)
+    if (!oiChart) oiChart = initEChart(oiRef.value)
     oiChart.setOption({
       ...baseGrid(),
       xAxis: {...baseGrid().xAxis, data: times},
@@ -134,7 +140,7 @@ function renderCharts() {
   const lsValues = lsPoints.map((p: any) => num(p.value))
 
   if (lsRef.value) {
-    if (!lsChart) lsChart = echarts.init(lsRef.value)
+    if (!lsChart) lsChart = initEChart(lsRef.value)
     lsChart.setOption({
       ...baseGrid(),
       xAxis: {...baseGrid().xAxis, data: lsTimes},

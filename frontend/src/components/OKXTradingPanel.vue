@@ -28,7 +28,7 @@ import {
   GetConfig,
 } from '../../wailsjs/go/main/App'
 import { BUY_SELL_SCORE_OPTIONS } from './kline/constants'
-import { AUTO_TREND_INTERVAL_OPTIONS, canUseSignalMonitor, okxMonitor, okxLiveMonitor, SIGNAL_INTERVAL_OPTIONS, SIGNAL_POOL_LIMIT } from './kline/signalMonitor'
+import { AUTO_TREND_INTERVAL_OPTIONS, okxMonitor, okxLiveMonitor, SIGNAL_INTERVAL_OPTIONS, SIGNAL_POOL_LIMIT } from "./kline/signalMonitor";
 import { runOkxTrendScan, TREND_SCAN_MIN_SCORES } from './kline/okxTrendScanner'
 
 const props = defineProps({
@@ -355,22 +355,16 @@ async function loadAutoTradeMeta() {
   }
 }
 
-/** 监控总开关：开启前校验 VIP 门槛（与信号监控面板同一套提示） */
+
 async function onToggleMonitor(v: boolean) {
-  if (v && !(await canUseSignalMonitor())) {
-    message.warning('信号监控仅对 VIP2 及以上赞助用户开放，请前往关于页面查看赞助方式。')
-    return
-  }
+
   mon.value.setMonitorEnabled(v)
 }
 
-/** 把合约加入本面板环境的自动交易监控池（ok: 前缀代码，池上限与信号监控页签一致）；VIP 门槛与信号监控面板一致，供左侧「+ 监控池」与趋势扫描结果行共用 */
+
 async function addInstToPool(instId: string) {
   if (!instId) return
-  if (!(await canUseSignalMonitor())) {
-    message.warning('信号监控仅对 VIP2 及以上赞助用户开放，请前往关于页面查看赞助方式。')
-    return
-  }
+
   const r = mon.value.addPoolEntry(`ok:${instId}`, instId)
   if (!r.ok) {
     message.warning(r.msg)
@@ -393,16 +387,13 @@ const autoTrendInOptions = [5, 4, 3].map((v) => ({ label: `≥${v} 路`, value: 
 /** 出池门槛选项：跌破 N 路移除（setAutoTrend 强制其 < 入池门槛形成滞回） */
 const autoTrendExitOptions = [4, 3, 2, 1].map((v) => ({ label: `<${v} 路`, value: v }))
 
-/** 趋势跟随总开关：双重确认——设置页「自动调池」总闸 + 本面板开关都开才生效；开启前另校验 VIP */
+
 async function onToggleAutoTrend(v: boolean) {
   if (!v) {
     mon.value.setAutoTrend({ enabled: false })
     return
   }
-  if (!(await canUseSignalMonitor())) {
-    message.warning('信号监控仅对 VIP2 及以上赞助用户开放，请前往关于页面查看赞助方式。')
-    return
-  }
+
   await loadAutoTradeMeta()
   if (!(props.simulated ? autoPoolOn.value : autoPoolLiveOn.value)) {
     message.warning(`请先在设置页开启「自动调池·${props.simulated ? '模拟盘' : '实盘'}」总闸，再启用趋势跟随。`)

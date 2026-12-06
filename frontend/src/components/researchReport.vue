@@ -1,11 +1,8 @@
 <script setup>
 import {computed, h, onBeforeMount, onBeforeUnmount, onMounted,onUnmounted, ref,reactive} from 'vue'
-import {GetAIResponseResultList, GetConfig, SaveAsMarkdown, ShareAnalysis,DeleteAIResponseResult} from "../../wailsjs/go/main/App";
+import { GetAIResponseResultList, GetConfig, SaveAsMarkdown, DeleteAIResponseResult } from "../../wailsjs/go/main/App";
 import {NAvatar, NButton, NEllipsis, NText, useMessage} from "naive-ui";
 import {MdEditor, MdPreview} from 'md-editor-v3';
-
-
-
 onBeforeMount(()=> {
   GetConfig().then(result => {
     if (result.darkTheme) {
@@ -203,29 +200,7 @@ function handleSearch() {
     })
   }
 }
-function share(code, name) {
-  ShareAnalysis(code, name).then(msg => {
-    //message.info(msg)
-    notify.info({
-      avatar: () =>
-          h(NAvatar, {
-            size: 'small',
-            round: false,
-            src: icon.value
-          }),
-      title: '分享到社区',
-      duration: 1000 * 30,
-      content: () => {
-        return h('div', {
-          style: {
-            'text-align': 'left',
-            'font-size': '14px',
-          }
-        }, {default: () => msg})
-      },
-    })
-  })
-}
+
 
 function saveAsMarkdown(code,name) {
   SaveAsMarkdown(code, name).then(result => {
@@ -286,8 +261,6 @@ function deleteAIResponseResult(id){
             style="height: 100%; margin-top: 10px"
         />
 
-
-
   <n-modal transform-origin="center" v-model:show="editorDataRef.show" preset="card" style="width: 800px;max-width: calc(100vw - 32px);"
            :title="'['+editorDataRef.stockName+']AI分析'">
     <n-spin size="small" :show="editorDataRef.loading">
@@ -309,7 +282,7 @@ function deleteAIResponseResult(id){
       <n-flex justify="right">
         <n-button size="tiny" type="success" @click="copyToClipboard">复制到剪切板</n-button>
         <n-button size="tiny" type="primary" @click="saveAsMarkdown(editorDataRef.stockCode,editorDataRef.stockName)">保存为Markdown文件</n-button>
-        <n-button size="tiny" type="error" @click="share(editorDataRef.stockCode,editorDataRef.stockName)">分享到项目社区</n-button>
+
       </n-flex>
     </template>
   </n-modal>

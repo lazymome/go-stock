@@ -956,6 +956,10 @@ func runDeepAgents(ctx context.Context, stockAiAgent *StockAiAgent, messages []*
 		close(ch)
 	}()
 
+	// 脚本分析属于后续阶段：不给用户发送缺少 WSL/Podman 的告警，
+	// 只向模型说明当前工具边界，保留正常行情问答、技能文本、规划和委派。
+	messages = append([]*schema.Message{{Role: schema.System, Content: "当前版本提供结构化行情工具和普通问答，暂不提供通用文件或脚本执行工具。请依据现有工具结果分析；需要实际运行代码的任务请说明当前不支持，不要声称已执行脚本。"}}, messages...)
+
 	adkAgent := stockAiAgent.instance.AdkAgent
 	if adkAgent == nil {
 		safeSend(ch, &schema.Message{

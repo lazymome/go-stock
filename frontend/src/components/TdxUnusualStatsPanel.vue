@@ -5,12 +5,27 @@
 // 看板内容：今日概览 / 逐日趋势 / 异动类型分布 / 市场分布 / 活跃股排行 /
 //           今日首次异动股票 / 分时热度。
 import {computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref} from "vue";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts} from "echarts/core";
+import {BarChart, LineChart, PieChart} from "echarts/charts";
+import {GridComponent, TooltipComponent, LegendScrollComponent, TitleComponent, MarkLineComponent} from "echarts/components";
+import {LabelLayout} from "echarts/features";
+import {CanvasRenderer} from "echarts/renderers";
 import {GetTdxUnusualDashboard, GetTdxUnusualEventList, GetTdxUnusualTypeOptions} from "../../wailsjs/go/main/App";
 import {GetConfig, GetGroupList, Follow, AddStockGroup, AddGroup, GetTdxMinuteTimeData, GetAllTdxTransactionData} from "../../wailsjs/go/main/App";
 import {NButton, NDropdown, NIcon, NTag, useMessage} from "naive-ui";
 import {AddOutline, FolderOpenOutline} from "@vicons/ionicons5";
 import KLineChart from "./KLineChart.vue";
+
+useECharts([
+  BarChart, LineChart, PieChart,
+  GridComponent,
+  TooltipComponent,
+  LegendScrollComponent,
+  TitleComponent,
+  MarkLineComponent,
+  LabelLayout,
+  CanvasRenderer,
+]);
 
 const message = useMessage()
 
@@ -133,9 +148,9 @@ function onDaysChange(v) {
 }
 
 onMounted(() => {
-  trendChart = echarts.init(document.getElementById('tdx-trend-chart'))
-  typeChart = echarts.init(document.getElementById('tdx-type-chart'))
-  heatChart = echarts.init(document.getElementById('tdx-heat-chart'))
+  trendChart = initEChart(document.getElementById('tdx-trend-chart'))
+  typeChart = initEChart(document.getElementById('tdx-type-chart'))
+  heatChart = initEChart(document.getElementById('tdx-heat-chart'))
   fetchData()
   fetchEvents()
   loadTypeOptions()
@@ -583,7 +598,7 @@ function renderTransactionChart() {
     transactionChart.dispose()
     transactionChart = null
   }
-  const chart = echarts.init(transactionChartRef.value)
+  const chart = initEChart(transactionChartRef.value)
   transactionChart = chart
 
   const category = [], price = [], avg = [], vol = []
@@ -604,7 +619,7 @@ function renderTransactionChart() {
 
   chart.setOption({
     title: {
-      subtext: `[${bundle.date || ''}] 昨收:${preClose} 今开:${bundle.open || 0} 最高:${bundle.high || 0} 最低:${bundle.low || 0} 收盘:${bundle.close || 0} 总量:${bundle.vol || 0} 总额:${(bundle.amount || 0).toFixed(2)}`,
+      subtext: `[${bundle.date || ''}] 昨收:${preClose} 今开:${bundle.open || 0} 最高:${bundle.high || 0} 最低:${bundle.low || 0} 收盘:${bundle.close || 0} 总量:${bundle.vol || 0} 总额:${(bundle.amount || 0).toFixed(2)} · ${bundle.source || '行情源待确认'} · 接收于 ${bundle.receivedAt ? new Date(bundle.receivedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用'}`,
       left: 'center', top: 6,
       subtextStyle: {color: darkTheme.value ? '#ccc' : '#456', fontSize: 12}
     },

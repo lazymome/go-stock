@@ -1,0 +1,308 @@
+{
+  "date": "2026-12-05",
+  "status": "assessment-only-no-migration-external-changes-detected",
+  "recheck": {
+    "time": "2026-12-05T01:49:07+08:00",
+    "note": "Sources changed externally during read-only assessment. Missing content is not confirmed migrated or backed up. Initial sizes are historical only.",
+    "freeBytes": {
+      "C": 9680637952,
+      "D": 190690717696
+    },
+    "items": [
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-native-acceptance-20261204-r2",
+        "exists": true,
+        "bytes": 8677343
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-security-head-cdd9583",
+        "exists": true,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-acceptance-20261204",
+        "exists": true,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-acceptance-retry-20261204",
+        "exists": true,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-dev-acceptance-20261204",
+        "exists": true,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/stock-terminal-grid-build-20261204",
+        "exists": true,
+        "bytes": 8877244
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/stock-watchlist-build-20261204",
+        "exists": true,
+        "bytes": 8877447
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/stock-workspace-layout-build-20261204",
+        "exists": true,
+        "bytes": 8877198
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-security-head-cdd9583.tar",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795882830308615400.db",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795882830308615400.db-shm",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795882830308615400.db-wal",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795918871083854100.db",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795918871083854100.db-shm",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795918871083854100.db-wal",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-dev-acceptance.exe",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-workbench-verify.exe",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/go-build2372235388",
+        "exists": true,
+        "bytes": 0
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Local/Temp/TestDisconnectedOutputDestroysContainer3842764113",
+        "exists": true,
+        "bytes": 7
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Roaming/go-stock-acceptance.exe",
+        "exists": true,
+        "bytes": 74159862
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Roaming/go-stock-terminal-test.exe",
+        "exists": true,
+        "bytes": 36281360
+      },
+      {
+        "source": "C:/Users/zhe27/AppData/Roaming/go-stock-wails-dev-acceptance.exe",
+        "exists": true,
+        "bytes": 43884922
+      }
+    ],
+    "projectTestBytes": 189635383.0
+  },
+  "measurement": "logical file lengths; not allocated disk size; snapshot may drift",
+  "freeBytes": {
+    "C": 1631793152,
+    "D": 190692409344
+  },
+  "projectTestBytes": 6416214177,
+  "projectTestItems": [
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-native-acceptance-20261204-r2",
+      "bytes": 5242539443,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-native-acceptance-20261204-r2"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-security-head-cdd9583",
+      "bytes": 80598952,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-security-head-cdd9583"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-acceptance-20261204",
+      "bytes": 2383437,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-wails-acceptance-20261204"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-acceptance-retry-20261204",
+      "bytes": 2384677,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-wails-acceptance-retry-20261204"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-dev-acceptance-20261204",
+      "bytes": 403014236,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-wails-dev-acceptance-20261204"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/stock-terminal-grid-build-20261204",
+      "bytes": 8877244,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/stock-terminal-grid-build-20261204"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/stock-watchlist-build-20261204",
+      "bytes": 8877447,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/stock-watchlist-build-20261204"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/stock-workspace-layout-build-20261204",
+      "bytes": 8877198,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/stock-workspace-layout-build-20261204"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-security-head-cdd9583.tar",
+      "bytes": 76339200,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-security-head-cdd9583.tar"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795882830308615400.db",
+      "bytes": 4096,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-vision-e2e-1795882830308615400.db"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795882830308615400.db-shm",
+      "bytes": 32768,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-vision-e2e-1795882830308615400.db-shm"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795882830308615400.db-wal",
+      "bytes": 605672,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-vision-e2e-1795882830308615400.db-wal"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795918871083854100.db",
+      "bytes": 4096,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-vision-e2e-1795918871083854100.db"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795918871083854100.db-shm",
+      "bytes": 32768,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-vision-e2e-1795918871083854100.db-shm"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-vision-e2e-1795918871083854100.db-wal",
+      "bytes": 605672,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-vision-e2e-1795918871083854100.db-wal"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-wails-dev-acceptance.exe",
+      "bytes": 177571328,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-wails-dev-acceptance.exe"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-workbench-verify.exe",
+      "bytes": 173250560,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-stock-workbench-verify.exe"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-build2372235388",
+      "bytes": 75889232,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/go-build2372235388"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/TestDisconnectedOutputDestroysContainer3842764113",
+      "bytes": 7,
+      "category": "project-test",
+      "destination": "D:/stock-test-data/archive/2026-12-05/temp/TestDisconnectedOutputDestroysContainer3842764113"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Roaming/go-stock-acceptance.exe",
+      "bytes": 74159862,
+      "category": "project-test-webview",
+      "destination": "D:/stock-test-data/archive/2026-12-05/roaming/go-stock-acceptance.exe"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Roaming/go-stock-terminal-test.exe",
+      "bytes": 36281360,
+      "category": "project-test-webview",
+      "destination": "D:/stock-test-data/archive/2026-12-05/roaming/go-stock-terminal-test.exe"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Roaming/go-stock-wails-dev-acceptance.exe",
+      "bytes": 43884922,
+      "category": "project-test-webview",
+      "destination": "D:/stock-test-data/archive/2026-12-05/roaming/go-stock-wails-dev-acceptance.exe"
+    }
+  ],
+  "optionalSharedCaches": [
+    {
+      "source": "C:/Users/zhe27/AppData/Local/go-build",
+      "bytes": 3114416400,
+      "category": "shared-go-build-cache",
+      "destination": "D:/cache/go/build"
+    },
+    {
+      "source": "C:/Users/zhe27/go/pkg/mod",
+      "bytes": 2803880143,
+      "category": "shared-go-module-cache",
+      "destination": "D:/cache/go/mod"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/ms-playwright",
+      "bytes": 752893030,
+      "category": "shared-browser-cache",
+      "destination": "D:/cache/ms-playwright"
+    }
+  ],
+  "walBytes": 4900843256,
+  "excluded": [
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-setup",
+      "bytes": 79008081,
+      "reason": "toolchain installer; optional, not test data"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Local/Temp/go-stock-update-1974465045.tmp",
+      "bytes": 3604444,
+      "reason": "updater artifact; outside testing scope"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Roaming/go-stock-local.exe",
+      "bytes": 45901423,
+      "reason": "potential personal profile"
+    },
+    {
+      "source": "C:/Users/zhe27/AppData/Roaming/go-stock.exe",
+      "bytes": 9865879,
+      "reason": "potential personal profile"
+    }
+  ]
+}

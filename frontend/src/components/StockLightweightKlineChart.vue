@@ -12,6 +12,7 @@ import {
 } from 'lightweight-charts'
 import { NButton, NDropdown, NFlex, NInput, NModal, NText, NTooltip, useMessage } from 'naive-ui'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChevronRight, SlidersHorizontal } from 'lucide-vue-next'
 import {
   smaValues, emaFinite, emaLeadingNull, weightedMaValues, bollingerBands, obvValues,
   macdBundle, kdjBundle, rsiBundle, atrValues, vwapValues, mfiValues, kamaValues,
@@ -63,8 +64,12 @@ const props = defineProps({
   stockName: { type: String, default: '' },
   darkTheme: { type: Boolean, default: false },
   chartHeight: { type: Number, default: 400 },
+  fillContainer: { type: Boolean, default: false },
+  compact: { type: Boolean, default: false },
   /** 定时拉取当前周期最新 K 线，毫秒；0 关闭；默认 60 秒 */
   realtimeIntervalMs: { type: Number, default: 1000*60 },
+  /** 外部受控 K 线周期，合法值与 INTERVALS.klt 一致。 */
+  period: { type: String, default: '' },
   /** 多单开仓价；传入则与内部输入同步，未传入（undefined）时不向父组件 emit */
   longEntryPrice: { type: [String, Number], default: undefined },
   /** 多单止损价 */
@@ -666,6 +671,11 @@ const loading = ref(false)
 const loadingHistory = ref(false)
 const errorText = ref('')
 const activeDataSource = ref('')
+const dataReceivedAt = ref('')
+const dataSourceTime = ref('')
+const sourceLabels = { eastmoney: '东方财富', sina: '新浪财经', tencent: '腾讯行情', yahoo: 'Yahoo Finance', tdx: '通达信', 'tdx-mac': '通达信 MAC', 'tdx-mac-ex': '通达信扩展行情', binance: 'Binance', bitget: 'Bitget', okx: 'OKX' }
+const activeSourceLabel = computed(() => sourceLabels[activeDataSource.value] || activeDataSource.value || '行情源待确认')
+const receivedTimeText = computed(() => dataReceivedAt.value ? new Date(dataReceivedAt.value).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用')
 
 // 左侧指标栏收起状态（记忆上次选择，避免每次进来重新收）
 const SIDEBAR_COLLAPSED_KEY = 'kline-sidebar-collapsed'
@@ -3667,21 +3677,17 @@ function clearLongPositionPriceLines() {
 }
 
 function syncLongPositionPriceLines() {
-  console.log('[DEBUG syncLongPositionPriceLines] called, showLongPosition:', showLongPosition.value, 'candleSeries:', !!candleSeries)
   clearLongPositionPriceLines()
   if (!showLongPosition.value || !candleSeries) {
-    console.log('[DEBUG syncLongPositionPriceLines] early return, showLongPosition:', showLongPosition.value, 'candleSeries:', !!candleSeries)
     return
   }
   const entry = parseNumStr(longEntryStr.value)
   const stop = parseNumStr(longStopStr.value)
   const tp = parseNumStr(longTakeProfitStr.value)
   const cost = parseNumStr(longCostStr.value)
-  console.log('[DEBUG syncLongPositionPriceLines] entry:', entry, 'stop:', stop, 'tp:', tp, 'cost:', cost)
 
   // 如果没有任何价格信息，直接返回
   if (!Number.isFinite(entry) && !Number.isFinite(cost)) {
-    console.log('[DEBUG syncLongPositionPriceLines] no valid price, returning')
     return
   }
 
@@ -3723,7 +3729,6 @@ function syncLongPositionPriceLines() {
       title: '止盈',
     })
   }
-  console.log('[DEBUG syncLongPositionPriceLines] done, created', longPositionPriceLines.length, 'lines')
 }
 
 function getLongDragPaneElement() {
@@ -5542,6 +5547,7 @@ async function loadOlderHistory() {
     if (kltSnap !== activeKlt.value || codeSnap !== effectiveCode() || adjustSnap !== adjustFlagForRequest.value) return
     const src = result?.source || ''
     if (src) activeDataSource.value = src
+    dataReceivedAt.value = result?.receivedAt || dataReceivedAt.value
     const raw = result?.data
     const inc = Array.isArray(raw) ? raw : []
     if (!inc.length) {
@@ -5600,6 +5606,8 @@ async function refreshLatestPoll() {
     if (codeSnap !== effectiveCode() || activeKlt.value !== kltSnap || adjustSnap !== adjustFlagForRequest.value) return
     const src = result?.source || ''
     if (src) activeDataSource.value = src
+    dataReceivedAt.value = result?.receivedAt || dataReceivedAt.value
+    dataSourceTime.value = result?.latestBarTime || result?.data?.at?.(-1)?.day || dataSourceTime.value
     const raw = result?.data
     const list = Array.isArray(raw) ? raw : []
     if (!list.length) return
@@ -5760,6 +5768,8 @@ async function loadDataWithCode(code, name) {
     )
     const src = result?.source || ''
     activeDataSource.value = src
+    dataReceivedAt.value = result?.receivedAt || ''
+    dataSourceTime.value = result?.latestBarTime || result?.data?.at?.(-1)?.day || ''
     const raw = result?.data
     const list = Array.isArray(raw) ? raw : []
     ensureChart()
@@ -6029,11 +6039,9 @@ function pricePropToInputStr(v) {
 watch(
   () => [props.longEntryPrice, props.longStopLossPrice, props.longTakeProfitPrice, props.costPrice],
   ([e, s, t, c]) => {
-    console.log('[DEBUG props watch] triggered, e:', e, 's:', s, 't:', t, 'c:', c, 'candleSeries:', !!candleSeries)
     let needReleaseSuppress = false
     if (e !== undefined) {
       const se = pricePropToInputStr(e)
-      console.log('[DEBUG props watch] entry: propVal=', e, 'converted=', se, 'current longEntryStr=', longEntryStr.value)
       if (se !== longEntryStr.value) {
         suppressLongPriceEmit.value = true
         needReleaseSuppress = true
@@ -6070,11 +6078,9 @@ watch(
       })
     }
     const hasPrice = Number.isFinite(parseNumStr(longEntryStr.value)) || Number.isFinite(parseNumStr(longStopStr.value)) || Number.isFinite(parseNumStr(longTakeProfitStr.value)) || Number.isFinite(parseNumStr(longCostStr.value))
-    console.log('[DEBUG props watch] hasPrice:', hasPrice, 'showLongPosition:', showLongPosition.value)
     if (hasPrice) {
       showLongPosition.value = true
       nextTick(() => {
-        console.log('[DEBUG props watch] nextTick: calling syncLongPositionPriceLines, candleSeries:', !!candleSeries)
         syncLongPositionPriceLines()
       })
     }
@@ -6083,22 +6089,18 @@ watch(
 )
 
 watch(longEntryStr, (v) => {
-  console.log('[DEBUG longEntryStr watch] v:', v, 'suppress:', suppressLongPriceEmit.value, 'props.longEntryPrice:', props.longEntryPrice)
   if (suppressLongPriceEmit.value) return
   emit('update:longEntryPrice', v)
 })
 watch(longStopStr, (v) => {
-  console.log('[DEBUG longStopStr watch] v:', v, 'suppress:', suppressLongPriceEmit.value, 'props.longStopLossPrice:', props.longStopLossPrice)
   if (suppressLongPriceEmit.value) return
   emit('update:longStopLossPrice', v)
 })
 watch(longTakeProfitStr, (v) => {
-  console.log('[DEBUG longTakeProfitStr watch] v:', v, 'suppress:', suppressLongPriceEmit.value, 'props.longTakeProfitPrice:', props.longTakeProfitPrice)
   if (suppressLongPriceEmit.value) return
   emit('update:longTakeProfitPrice', v)
 })
 watch(longCostStr, (v) => {
-  console.log('[DEBUG longCostStr watch] v:', v, 'suppress:', suppressLongPriceEmit.value, 'props.costPrice:', props.costPrice)
   if (suppressLongPriceEmit.value) return
   emit('update:costPrice', v)
 })
@@ -6147,6 +6149,10 @@ watch(
     maybeResolveStockName()
   },
 )
+
+watch(() => props.period, value => {
+  if (value && PERSISTED_KLT_SET.has(value) && activeKlt.value !== value) activeKlt.value = value
+}, { immediate: true })
 
 watch(activeKlt, () => {
   hoverRawRow.value = null
@@ -6212,26 +6218,75 @@ watch(activeDataSource, () => setupPoll())
 watch(
   [showLongPosition, longEntryStr, longStopStr, longTakeProfitStr],
   () => {
-    console.log('[DEBUG priceLines watch] triggered, showLongPosition:', showLongPosition.value, 'longEntryStr:', longEntryStr.value)
     if (longPositionDragActive) return
     syncLongPositionPriceLines()
   },
 )
 
 watch(showLongPosition, (newVal) => {
-  console.log('[DEBUG showLongPosition watch] changed to:', newVal)
   if (newVal && candleSeries) {
     nextTick(() => syncLongPositionPriceLines())
   }
 })
 
+const terminalIndicators = {
+  MA: [showMA, toggleMA], EMA: [showEMA, toggleEMA], BOLL: [showBOLL, toggleBOLL],
+  MACD: [showMACD, toggleMACD], KDJ: [showKDJ, toggleKDJ],
+}
+function setIndicatorVisible(name, visible) {
+  const entry = terminalIndicators[name]
+  if (entry && entry[0].value !== Boolean(visible)) entry[1]()
+}
+function setTerminalSidebarVisible(visible) {
+  if (sidebarCollapsed.value === Boolean(visible)) toggleSidebar()
+}
+function terminalDrawingTool(key) { setActiveDrawingTool(key) }
+function terminalMeasure() { toggleMeasure() }
+function terminalUndoDrawing() { undoLastDrawing() }
+function terminalClearDrawings() { clearAllDrawings() }
+/** Minimal public adapter for comparison workspaces; never exposes the chart internals. */
+function subscribeComparisonSync(onRange, onCrosshair) {
+  if (!chart) return () => {}
+  const timeScale = chart.timeScale()
+  const rangeHandler = range => { if (range) onRange?.(range) }
+  const crosshairHandler = param => onCrosshair?.(param?.time ?? null)
+  timeScale.subscribeVisibleLogicalRangeChange(rangeHandler)
+  chart.subscribeCrosshairMove(crosshairHandler)
+  return () => {
+    try { timeScale.unsubscribeVisibleLogicalRangeChange(rangeHandler) } catch {}
+    try { chart?.unsubscribeCrosshairMove(crosshairHandler) } catch {}
+  }
+}
+function setComparisonVisibleLogicalRange(range) {
+  if (!chart || !range || !Number.isFinite(range.from) || !Number.isFinite(range.to)) return
+  try { chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to }) } catch {}
+}
+function setComparisonCrosshair(time) {
+  if (!chart || !candleSeries || time == null) return
+  try {
+    const timeKey = value => typeof value === 'object' ? JSON.stringify(value) : String(value)
+    const targetTime = timeKey(time)
+    const row = candleSeries.data().find(item => timeKey(item.time) === targetTime)
+    if (row && Number.isFinite(row.close)) chart.setCrosshairPosition(row.close, time, candleSeries)
+    else chart.clearCrosshairPosition()
+  } catch { try { chart.clearCrosshairPosition() } catch {} }
+}
+function clearComparisonCrosshair() {
+  try { chart?.clearCrosshairPosition() } catch {}
+}
+defineExpose({
+  setIndicatorVisible, setTerminalSidebarVisible, terminalDrawingTool, terminalMeasure,
+  terminalUndoDrawing, terminalClearDrawings,
+  subscribeComparisonSync, setComparisonVisibleLogicalRange,
+  setComparisonCrosshair, clearComparisonCrosshair,
+})
 </script>
 
 <template>
   <div
     class="lw-kline-root"
-    :class="{ 'lw-kline--dark': darkTheme }"
-    :style="{ height: chartHeight + 'px' }"
+    :class="{ 'lw-kline--dark': darkTheme, 'lw-kline--compact': compact }"
+    :style="{ height: fillContainer ? '100%' : chartHeight + 'px' }"
   >
     <div class="lw-kline-body">
       <div class="lw-kline-sidebar" :class="{ 'lw-kline-sidebar--collapsed': sidebarCollapsed }">
@@ -6706,10 +6761,17 @@ watch(showLongPosition, (newVal) => {
         >{{ sidebarCollapsed ? '›' : '‹' }}</button>
       </div>
       <div class="lw-kline-main">
+        <component :is="compact ? 'details' : 'div'" class="lw-kline-controls">
+          <summary v-if="compact" class="lw-kline-controls__summary">
+            <ChevronRight :size="14" class="lw-kline-disclosure" />
+            <SlidersHorizontal :size="14" />
+            图表工具
+          </summary>
         <NFlex :size="6" wrap style="row-gap: 4px; align-items: center">
           <div v-if="displayCode || displayName" class="lw-kline-title">
             <span class="lw-kline-toolbar-name">{{ displayName || displayCode }}</span>
             <span v-if="displayName && displayCode" class="lw-kline-toolbar-code">{{ displayCode }}</span>
+            <span class="lw-kline-data-meta">{{ activeSourceLabel }} · 接收于 {{ receivedTimeText }} · K线日期 {{ dataSourceTime || '未提供' }}</span>
           </div>
           <template v-if="displayCode">
             <NDropdown
@@ -6725,10 +6787,9 @@ watch(showLongPosition, (newVal) => {
                 + 关注
               </NButton>
             </NDropdown>
-            <NTooltip :delay="500">
+            <NTooltip v-if="isFollowed" :delay="500">
               <template #trigger>
                 <NButton
-                  v-if="isFollowed"
                   size="tiny"
                   type="success"
                   :loading="followLoading"
@@ -6908,6 +6969,7 @@ watch(showLongPosition, (newVal) => {
             {{ longPositionHint }}
           </NText>
         </NFlex>
+        </component>
         <div
           class="lw-kline-crosshair-strip"
           :class="{ 'lw-kline-crosshair-strip--dark': darkTheme }"
@@ -7011,15 +7073,17 @@ watch(showLongPosition, (newVal) => {
             {{ loading ? '加载中…' : '暂无 K 线数据' }}
           </NText>
         </div>
-        <div
+        <component
+          :is="compact ? 'details' : 'div'"
           v-if="indicatorSignalSummary"
           class="lw-kline-signal-summary"
           :class="{ 'lw-kline-signal-summary--dark': darkTheme }"
         >
-          <div class="lw-kline-signal-summary__head">
+          <component :is="compact ? 'summary' : 'div'" class="lw-kline-signal-summary__head">
+            <ChevronRight v-if="compact" :size="14" class="lw-kline-disclosure" />
             <span class="lw-kline-signal-summary__title">指标信号汇总</span>
             <span class="lw-kline-signal-summary__total">共 {{ indicatorSignalSummary.total }} 项</span>
-          </div>
+          </component>
           <div class="lw-kline-signal-summary__bar">
             <div class="lw-kline-signal-summary__bar-seg lw-kline-signal-summary__bar-seg--bullish" :style="{ width: indicatorSignalSummary.bullishPct + '%' }"></div>
             <div class="lw-kline-signal-summary__bar-seg lw-kline-signal-summary__bar-seg--bearish" :style="{ width: indicatorSignalSummary.bearishPct + '%' }"></div>
@@ -7052,7 +7116,7 @@ watch(showLongPosition, (newVal) => {
               :class="'lw-kline-signal-summary__tag--' + s.signal"
             >{{ s.name }}</span>
           </div>
-        </div>
+        </component>
         <NText v-if="errorText" type="error" style="font-size: 12px">{{ errorText }}</NText>
         <div class="lw-kline-chart-wrap">
           <div
@@ -7215,9 +7279,67 @@ watch(showLongPosition, (newVal) => {
   gap: 6px;
   overflow: hidden;
 }
+.lw-kline-controls {
+  min-width: 0;
+}
+.lw-kline-root:not(.lw-kline--compact) .lw-kline-controls {
+  display: contents;
+}
+.lw-kline-controls__summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.lw-kline--compact .lw-kline-main {
+  overflow-y: auto;
+}
+.lw-kline--compact .lw-kline-controls,
+.lw-kline--compact .lw-kline-crosshair-strip,
+.lw-kline--compact .lw-kline-signal-summary {
+  flex-shrink: 0;
+}
+.lw-kline--compact .lw-kline-controls[open] {
+  max-height: 180px;
+  overflow-y: auto;
+}
+/* Keep the price pane usable when controls expand or the window gets shorter. */
+.lw-kline--compact .lw-kline-chart-wrap {
+  flex: 1 0 220px;
+}
+.lw-kline--compact .lw-kline-crosshair-strip {
+  padding: 4px 8px;
+}
+.lw-kline--compact .lw-kline-crosshair-strip__head {
+  margin-bottom: 2px;
+}
+.lw-kline--compact .lw-kline-sidebar {
+  width: 176px;
+  min-width: 176px;
+}
+.lw-kline--compact .lw-kline-sidebar--collapsed {
+  width: 18px;
+  min-width: 18px;
+}
+.lw-kline--compact summary {
+  cursor: pointer;
+  list-style: none;
+}
+.lw-kline--compact summary::-webkit-details-marker {
+  display: none;
+}
+.lw-kline--compact details[open] > summary .lw-kline-disclosure {
+  transform: rotate(90deg);
+}
 .lw-kline-toolbar-name {
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
+}
+.lw-kline-data-meta {
+  color: var(--text-muted, #8490a2);
+  font-size: 10px;
   white-space: nowrap;
 }
 .lw-kline-toolbar-code {

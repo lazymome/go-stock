@@ -24,11 +24,7 @@ import { priceDecimalsFor } from './kline/format'
 import { BUY_SELL_MAX_SCORE, BUY_SELL_ROUTES, BUY_SELL_ROUTE_GROUPS } from './kline/calc'
 import { alertSpeechAvailable, primeAlertSpeech, speakAlertText } from './kline/alertSound'
 import { KLINE_MODAL_CONTENT_STYLE, KLINE_MODAL_STYLE, useKlineModalFit } from './kline/useKlineModalFit'
-import {
-  SIGNAL_CHANNEL_OPTIONS, SIGNAL_FAMILY_OPTIONS, SIGNAL_INTERVAL_OPTIONS, SIGNAL_POOL_LIMIT,
-  SIGNAL_STATS_PRESETS, SCAN_INTERVAL_OPTIONS, applySignalScanTick, canUseSignalMonitor, formatSignalTime, formatSignalTriggerTime, persistMonitorSettings,
-  stockMonitor, okxMonitor, okxLiveMonitor, startSignalMonitors,
-} from './kline/signalMonitor'
+import { SIGNAL_CHANNEL_OPTIONS, SIGNAL_FAMILY_OPTIONS, SIGNAL_INTERVAL_OPTIONS, SIGNAL_POOL_LIMIT, SIGNAL_STATS_PRESETS, SCAN_INTERVAL_OPTIONS, applySignalScanTick, formatSignalTime, formatSignalTriggerTime, persistMonitorSettings, stockMonitor, okxMonitor, okxLiveMonitor, startSignalMonitors } from "./kline/signalMonitor";
 
 const message = useMessage()
 const visible = ref(false)
@@ -328,30 +324,14 @@ function onTriggerClick() {
   togglePanel()
 }
 
-/**
- * 打开/关闭面板。打开前实时校验 VIP（后端同步本地解密，微秒级，不影响打开速度），
- * 权限不足时提示并保持关闭，避免用户进了面板才发现用不了。
- */
-async function togglePanel() {
-  try {
-    if (!visible.value && !(await ensureVip())) return
-  } catch (e) {
-    message.error(`打开信号监控面板失败: ${e}`)
-    return
-  }
-  visible.value = !visible.value
-}
 
-/** VIP 门槛校验：权限不足时给出统一的引导提示 */
-async function ensureVip() {
-  if (await canUseSignalMonitor()) return true
-  message.warning('后台买卖点信号监控仅对 VIP2 及以上赞助用户开放，请前往关于页面查看赞助方式。')
-  return false
+function togglePanel() {
+  visible.value = !visible.value
 }
 
 /** 总开关（当前页签的实例）：开启前先校验权限，拒绝时不改状态（开关受控于实例 state.enabled，不会误亮） */
 async function onToggleMonitor(v) {
-  if (v && !(await ensureVip())) return
+
   mon.value.setMonitorEnabled(v)
 }
 
@@ -503,7 +483,7 @@ function closePanel() {
 }
 
 async function scanNow() {
-  if (!(await ensureVip())) return
+
   const m = mon.value
   if (!m.state.pool.length) {
     message.warning(m.id === 'stock' ? '监控池为空，请先添加股票' : 'OKX 监控池为空，请先添加合约')

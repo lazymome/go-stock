@@ -4,11 +4,20 @@ import { resolve } from "node:path";
 export default defineConfig({
   plugins: [vue()],
   server: {
+    host: '127.0.0.1',
     port: 5173,
+    strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:18081',
+        target: 'http://127.0.0.1:18888',
         changeOrigin: true,
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyReq, req) => {
+            if (req.headers.origin === 'http://127.0.0.1:5173') {
+              proxyReq.setHeader('Origin', 'http://127.0.0.1:18888');
+            }
+          });
+        },
       },
     },
   },

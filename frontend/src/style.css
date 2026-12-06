@@ -7,31 +7,8 @@ body,
     overflow: hidden;
 }
 
-html {
-    /*background-color: rgba(27, 38, 54, 1);*/
-    text-align: center;
-    /*color: white;*/
-}
-
-body {
-    margin: 0;
-    /*color: white;*/
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
-    "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
-}
-
-@font-face {
-    font-family: "Nunito";
-    font-style: normal;
-    font-weight: 400;
-    src: local(""),
-    url("assets/fonts/nunito-v16-latin-regular.woff2") format("woff2");
-}
-
-#app {
-    text-align: center;
-}
+html { text-align: initial; }
+body { margin: 0; }
 
 .full-height-page {
     width: 100%;
@@ -50,6 +27,4 @@ body {
     margin-top: 10px;
 }
 
-.md-editor-preview {
-    padding: 0 8px !important;
-}
+.md-editor-preview { padding: 0 8px !important; }

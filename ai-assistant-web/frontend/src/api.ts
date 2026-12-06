@@ -22,20 +22,6 @@ export type SessionMessage = {
   time?: string;
 };
 
-export type VipStatus = {
-  ok: boolean;
-  vipLevel: number;
-  active: boolean;
-  message?: string;
-};
-
-/** 与桌面端一致：当前 data 配置下是否为 VIP2+ 且赞助在有效期内 */
-export async function getVipStatus(): Promise<VipStatus> {
-  const res = await fetch("/api/vip-status");
-  if (!res.ok) throw new Error(await res.text());
-  return await res.json();
-}
-
 export async function getAiConfigs(): Promise<AiConfig[]> {
   const res = await fetch("/api/ai-configs");
   if (!res.ok) throw new Error(await res.text());
@@ -64,13 +50,10 @@ export async function saveSession(messages: SessionMessage[]): Promise<void> {
 }
 
 export async function shareText(text: string, title = "AI助手"): Promise<string> {
-  const res = await fetch("/api/share", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, title }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error || "分享失败");
-  return data?.message || "已分享";
+  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url; link.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".md";
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return "已导出到本地";
 }
 

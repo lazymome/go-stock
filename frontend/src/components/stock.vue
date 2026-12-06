@@ -1,63 +1,20 @@
 <script setup>
 import {computed, h, nextTick, onBeforeMount, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
-import * as echarts from 'echarts';
+import {init as initEChart, use as useECharts} from 'echarts/core';
+import {BarChart, CandlestickChart, LineChart} from 'echarts/charts';
 import {
-  AddConcept,
-  AddGroup,
-  AddStockConcept,
-  AddStockGroup,
-  Follow,
-  GetAiConfigs,
-  GetAIResponseResult,
-  GetAllGroupStocks,
-  GetAllStockConcepts,
-  GetConceptList,
-  GetConfig,
-  GetEffectiveSponsorVip,
-  GetFollowList,
-  GetFollowStockInfos,
-  GetGroupList,
-  GetPromptTemplates,
-  GetStockConceptsByStockCode,
-  GetStockHolderNumData,
-  GetStockKLine,
-  GetStockList,
-  GetStockMinutePriceLineData,
-  GetTdxMinuteTimeData,
-  GetHistoryTdxMinuteTimeData,
-  GetTdxTransactionData,
-  GetAllTdxTransactionData,
-  GetHistoryTdxTransactionData,
-  RefreshAllTdxTransactionData,
-  RefreshHistoryTdxTransactionData,
-  GetLatestTradingDay,
-  IsTradingDay,
-  GetStockRealTimePrice,
-  GetVersionInfo,
-  InitializeGroupSort,
-  NewChatStream,
-  OpenURL,
-  RemoveConcept,
-  RemoveGroup,
-  RemoveStockConcept,
-  RemoveStockGroup,
-  RestartAsAdmin,
-  SaveAIResponseResult,
-  SaveAsMarkdown,
-  SaveImage,
-  SaveWordFile,
-  SendDingDingMessageByType,
-  SetAlarmChangePercent,
-  SetCostPriceAndVolume,
-  SetStockAICron,
-  SetStockSort,
-  SetTradingPrice,
-  ShareAnalysis,
-  UnFollow,
-  UpdateConcept,
-  UpdateGroup,
-  UpdateGroupSort
-} from '../../wailsjs/go/main/App'
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  VisualMapPiecewiseComponent,
+} from 'echarts/components';
+import {CanvasRenderer} from 'echarts/renderers';
+import { AddConcept, AddGroup, AddStockConcept, AddStockGroup, Follow, GetAiConfigs, GetAIResponseResult, GetAllGroupStocks, GetAllStockConcepts, GetConceptList, GetConfig, GetFollowList, GetFollowStockInfos, GetGroupList, GetPromptTemplates, GetStockConceptsByStockCode, GetStockHolderNumData, GetStockKLine, GetStockList, GetStockMinutePriceLineData, GetTdxMinuteTimeData, GetHistoryTdxMinuteTimeData, GetTdxTransactionData, GetAllTdxTransactionData, GetHistoryTdxTransactionData, RefreshAllTdxTransactionData, RefreshHistoryTdxTransactionData, GetLatestTradingDay, IsTradingDay, GetStockRealTimePrice, GetVersionInfo, InitializeGroupSort, NewChatStream, OpenURL, RemoveConcept, RemoveGroup, RemoveStockConcept, RemoveStockGroup, SaveAIResponseResult, SaveAsMarkdown, SaveImage, SaveWordFile, SendDingDingMessageByType, SetAlarmChangePercent, SetCostPriceAndVolume, SetStockAICron, SetStockSort, SetTradingPrice, UnFollow, UpdateConcept, UpdateGroup, UpdateGroupSort } from "../../wailsjs/go/main/App";
 import {
   NAvatar,
   NButton,
@@ -88,9 +45,8 @@ import {
 import {Add, ChatboxOutline, CreateOutline} from '@vicons/ionicons5'
 import {MdEditor, MdPreview} from 'md-editor-v3';
 // preview.css相比style.css少了编辑器那部分样式
-//import 'md-editor-v3/lib/preview.css';
 import 'md-editor-v3/lib/style.css';
-
+//
 import {ExportPDF} from '@vavt/v3-extension';
 import '@vavt/v3-extension/lib/asset/ExportPDF.css';
 import html2canvas from "html2canvas";
@@ -104,6 +60,20 @@ import StockSparkLine from "./stockSparkLine.vue";
 import StockLightweightKlineChart from "./StockLightweightKlineChart.vue";
 import { KLINE_MODAL_CONTENT_STYLE, KLINE_MODAL_STYLE, useKlineModalFit } from "./kline/useKlineModalFit";
 import { resolveStockName } from "./kline/stockName";
+
+useECharts([
+  BarChart, CandlestickChart, LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  VisualMapPiecewiseComponent,
+  CanvasRenderer,
+]);
 
 const route = useRoute()
 const router = useRouter()
@@ -169,7 +139,7 @@ const tdxTransactionLoading = ref(false)
 const tdxTransactionChartRef = ref(null)
 const tdxTransactionChart = ref(null)
 // 实时价格与涨跌幅（弹窗打开时轮询刷新）
-const tdxRealTimeInfo = ref({ price: 0, preClose: 0, changePercent: 0 })
+const tdxRealTimeInfo = ref({ price: 0, preClose: 0, changePercent: 0, source: '', time: '', receivedAt: '' })
 // 自动刷新开关与定时器（仅交易日盘中 + 选中范围含今天时生效）
 const tdxAutoRefresh = ref(true)
 let tdxAutoRefreshTimer = null
@@ -428,7 +398,7 @@ const currentStockTradingPrice = ref({
   stopLossPrice: 0,
 })
 /** 用于功能权限：仅在赞助有效期内为解密等级，否则为 0（与 EffectiveSponsorVipLevel 一致） */
-const vipLevel = ref(0)
+
 const klineAutoCloseTimer = ref(null)
 const addBTN = ref(true)
 const enableTools = ref(true)
@@ -761,6 +731,7 @@ const allTableColumns = [
     title: '操作', key: 'actions', width: 540, fixed: 'right',
     render(row) {
       const btns = [
+        h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => openStockQuote(row['股票代码'], row['股票名称']) }, { default: () => '看盘' }),
         h(NButton, { size: 'tiny', type: 'primary', secondary: true, onClick: () => showLightweightKline(row['股票代码'], row['股票名称']) }, { default: () => '多周期' }),
         h(NButton, { size: 'tiny', type: 'error', secondary: true, style: 'margin-left:4px;', onClick: () => showK(row['股票代码'], row['股票名称']) }, { default: () => '日K' }),
         h(NButton, { size: 'tiny', type: 'error', secondary: true, style: 'margin-left:4px;', onClick: () => showFenshi(row['股票代码'], row['股票名称'], row.changePercent) }, { default: () => '分时' }),
@@ -1055,85 +1026,6 @@ onBeforeMount(() => {
     refreshCodeToGroups()
   })
 
-  EventsOn("updateVersion", async (msg) => {
-    const githubTimeStr = msg.published_at;
-    const utcDate = new Date(githubTimeStr);
-    const date = new Date(utcDate.getTime());
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    const seconds = String(date.getSeconds()).padStart(2, '0');
-    const formattedDate = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
-    notify.info({
-      avatar: () =>
-          h(NAvatar, {
-            size: 'small',
-            round: false,
-            src: icon.value
-          }),
-      title: '发现新版本: ' + msg.tag_name,
-      content: () => {
-        return h('div', {
-          style: {
-            'text-align': 'left',
-            'font-size': '14px',
-          }
-        }, {default: () => msg.commit?.message})
-      },
-      duration: 5000,
-      meta: "发布时间:" + formattedDate,
-      action: () => {
-        return h(NButton, {
-          type: 'primary',
-          size: 'small',
-          onClick: () => {
-            Environment().then(env => {
-              switch (env.platform) {
-                case 'windows':
-                  window.open(msg.html_url)
-                  break
-                default :
-                  OpenURL(msg.html_url)
-              }
-            })
-          }
-        }, {default: () => '查看'})
-      }
-    })
-  })
-
-  EventsOn("updateNeedAdmin", (msg) => {
-    notify.warning({
-      avatar: () =>
-          h(NAvatar, {
-            size: 'small',
-            round: false,
-            src: icon.value
-          }),
-      title: '更新需要管理员权限',
-      content: () => {
-        return h('div', {
-          style: {
-            'text-align': 'left',
-            'font-size': '14px',
-          }
-        }, { default: () => '新版本 ' + (msg.version || '') + ' 下载完成，但自动替换文件需要管理员权限。请以管理员身份重启程序后再次检查更新。' })
-      },
-      duration: 15000,
-      action: () => {
-        return h(NButton, {
-          type: 'warning',
-          size: 'small',
-          onClick: () => {
-            RestartAsAdmin()
-          }
-        }, { default: () => '以管理员身份重启' })
-      }
-    })
-  })
-
   EventsOn("warnMsg", async (msg) => {
     notify.error({
       avatar: () =>
@@ -1175,7 +1067,7 @@ onMounted(() => {
 
   GetVersionInfo().then((res) => {
     icon.value = res.icon
-    refreshEffectiveVip()
+
   })
   // 创建 WebSocket 连接
   ws.value = new WebSocket('ws://8.134.249.145:16688/ws'); // 替换为你的 WebSocket 服务器地址
@@ -1272,8 +1164,8 @@ onBeforeUnmount(() => {
   EventsOff("refreshFollowList")
   EventsOff("newChatStream")
   EventsOff("changeTab")
-  EventsOff("updateVersion")
-  EventsOff("updateNeedAdmin")
+
+
   EventsOff("warnMsg")
   EventsOff("loadingDone")
 
@@ -2005,7 +1897,7 @@ function clearFeishi() {
 function showFsChart(code, name) {
   data.name = name
   data.code = code
-  const chart = echarts.init(kLineChartRef2.value);
+  const chart = initEChart(kLineChartRef2.value);
   GetStockMinutePriceLineData(code, name).then(result => {
     // console.log("GetStockMinutePriceLineData", result)
     const priceData = result.priceData
@@ -2044,7 +1936,7 @@ function showFsChart(code, name) {
 
     let option = {
       title: {
-        subtext: "[" + result.date + "] 开盘:" + openprice + " 最新:" + closeprice + " 最高:" + max + " 最低:" + min,
+        subtext: "[" + result.date + "] 开盘:" + openprice + " 最新:" + closeprice + " 最高:" + max + " 最低:" + min + " · " + (result.source || '行情源待确认') + " · 接收于 " + (result.receivedAt ? new Date(result.receivedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用'),
         left: 'center',
         top: '10',
         textStyle: {
@@ -2268,7 +2160,7 @@ function renderTdxMinuteChart(bundle) {
     tdxTransactionChart.value.dispose()
     tdxTransactionChart.value = null
   }
-  const chart = echarts.init(tdxTransactionChartRef.value)
+  const chart = initEChart(tdxTransactionChartRef.value)
   tdxTransactionChart.value = chart
 
   const category = []
@@ -2371,7 +2263,7 @@ function renderTdxMultiDayMinuteChart(bundles) {
     tdxTransactionChart.value.dispose()
     tdxTransactionChart.value = null
   }
-  const chart = echarts.init(tdxTransactionChartRef.value)
+  const chart = initEChart(tdxTransactionChartRef.value)
   tdxTransactionChart.value = chart
 
   // 拼接所有日的数据点，x 轴标签 "MM-DD HH:MM"
@@ -2455,7 +2347,7 @@ function renderTdxNetInflowChart() {
     tdxNetInflowChart.value.dispose()
     tdxNetInflowChart.value = null
   }
-  const chart = echarts.init(tdxNetInflowChartRef.value)
+  const chart = initEChart(tdxNetInflowChartRef.value)
   tdxNetInflowChart.value = chart
   const { xData, series } = tdxNetInflowSeries.value
   if (!xData || xData.length === 0) {
@@ -2515,7 +2407,10 @@ function fetchRealTimePrice() {
       tdxRealTimeInfo.value = {
         price: res.price || 0,
         preClose: res.preClose || 0,
-        changePercent: res.changePercent || 0
+        changePercent: res.changePercent || 0,
+        source: res.source || '行情源待确认',
+        time: res.time || '',
+        receivedAt: res.receivedAt || ''
       }
     }
   }).catch(() => {})
@@ -2564,7 +2459,7 @@ function showTransactionDetail(code, name) {
   tdxTransactionList.value = []
   tdxAmountFilter.value = 0
   tdxTransactionPagination.value.itemCount = 0
-  tdxRealTimeInfo.value = { price: 0, preClose: 0, changePercent: 0 }
+  tdxRealTimeInfo.value = { price: 0, preClose: 0, changePercent: 0, source: '', time: '', receivedAt: '' }
   modalShow7.value = true
   // 拉取实时价格与涨跌幅
   fetchRealTimePrice()
@@ -2720,7 +2615,7 @@ function handleTdxTransactionModalClose() {
   tdxMinuteBundleList.value = []
   tdxTransactionList.value = []
   tdxAmountFilter.value = 0
-  tdxRealTimeInfo.value = { price: 0, preClose: 0, changePercent: 0 }
+  tdxRealTimeInfo.value = { price: 0, preClose: 0, changePercent: 0, source: '', time: '', receivedAt: '' }
 }
 
 // 手动刷新分时明细（按当前选中日期强制刷新）
@@ -2748,7 +2643,7 @@ function calculateMA(dayCount, values) {
 function handleKLine() {
   GetStockKLine(data.code, data.name, 365).then(result => {
     //console.log("GetStockKLine",result)
-    const chart = echarts.init(kLineChartRef.value);
+    const chart = initEChart(kLineChartRef.value);
     const categoryData = [];
     const values = [];
     const volumns = [];
@@ -3122,15 +3017,10 @@ function fromEastMoneyCode(emCode) {
   return c.toLowerCase()
 }
 
-async function refreshEffectiveVip() {
-  try {
-    const r = await GetEffectiveSponsorVip()
-    const active = !!r?.active
-    const lvl = Number(r?.vipLevel ?? 0)
-    vipLevel.value = active && !Number.isNaN(lvl) ? lvl : 0
-  } catch (_) {
-    vipLevel.value = 0
-  }
+function openStockQuote(code, name) {
+  const em = toEastMoneyCode(code)
+  if (!em) { message.warning('当前代码暂不支持看盘'); return }
+  router.push({ name: 'stockQuote', params: { code: em }, query: { name: name || '' } })
 }
 
 async function showLightweightKline(code, name) {
@@ -3176,20 +3066,7 @@ async function showLightweightKline(code, name) {
     currentStockTradingPrice.value.stopLossPrice = 0
   }
 
-  await refreshEffectiveVip()
-  // 检查 VIP 权限：有效期内 VIP2 及以上（与 AI 助手 Web 端校验一致）
-  if (vipLevel.value < 2) {
-    message.warning('多周期 K 线仅限 VIP2 及以上用户使用，您当前权限不足，将在 10 秒后自动关闭')
-    lwKlineCode.value = em
-    lwKlineName.value = name || ''
-    modalShow6.value = true
-    // 10 秒后自动关闭
-    klineAutoCloseTimer.value = setTimeout(() => {
-      modalShow6.value = false
-      message.info('权限不足，多周期 K 线已自动关闭')
-    }, 10000)
-    return
-  }
+
   modalShow6.value = true
 }
 
@@ -3489,6 +3366,7 @@ function getHeight() {
 }
 
 window.onerror = function (msg, source, lineno, colno, error) {
+  if (String(msg || '').includes('ResizeObserver loop completed with undelivered notifications')) return true
   // 将错误信息发送给后端
   EventsEmit("frontendError", {
     page: "stock.vue",
@@ -3667,30 +3545,6 @@ AI赋能股票分析：自选股行情获取，成本盈亏展示，涨跌报警
         message.success(result)
       })
   }
-}
-
-function share(code, name) {
-  ShareAnalysis(code, name).then(msg => {
-    //message.info(msg)
-    notify.info({
-      avatar: () =>
-          h(NAvatar, {
-            size: 'small',
-            round: false,
-            src: icon.value
-          }),
-      title: '分享到社区',
-      duration: 1000 * 30,
-      content: () => {
-        return h('div', {
-          style: {
-            'text-align': 'left',
-            'font-size': '14px',
-          }
-        }, {default: () => msg})
-      },
-    })
-  })
 }
 
 const addTabModel = ref({
@@ -4145,6 +3999,10 @@ watch([tdxAmountFilter, filteredTdxTransactionList], () => {
                   {{ "成本:" + result.costPrice + "*" + result.costVolume + " " + result.profit + "% (" + result.profitAmount + "¥)" }}
                 </n-tag>
                 <n-button size="tiny" type="primary" secondary
+                          @click="openStockQuote(result['股票代码'],result['股票名称'])">
+                  看盘
+                </n-button>
+                <n-button size="tiny" type="primary" secondary
                           @click="showLightweightKline(result['股票代码'],result['股票名称'])">
                   多周期K线
                 </n-button>
@@ -4209,17 +4067,13 @@ watch([tdxAmountFilter, filteredTdxTransactionList], () => {
                        placeholder="股票指数名称/代码/弹幕"
                        clearable @update-value="getStockList" :on-select="onSelect"/>
 
-      <n-popover trigger="manual" :show="showPopover">
-        <template #trigger>
-          <n-dropdown trigger="click" :options="followGroupOptions" :menu-props="() => ({ style: 'max-height:300px; overflow-y:auto;' })" @select="handleFollowSelect" placement="top">
-            <n-button type="primary" v-if="addBTN">
-              <n-icon :component="Add"/> &nbsp;关注
-            </n-button>
-          </n-dropdown>
-        </template>
-        <span>输入股票名称/代码关键词开始吧~~~</span>
-      </n-popover>
+      <n-dropdown v-if="addBTN" trigger="click" :options="followGroupOptions" :menu-props="() => ({ style: 'max-height:300px; overflow-y:auto;' })" @select="handleFollowSelect" placement="top">
+        <n-button type="primary">
+          <n-icon :component="Add"/> &nbsp;关注
+        </n-button>
+      </n-dropdown>
 
+      <div v-if="showPopover && addBTN" style="font-size:11px;color:var(--text-secondary,#94a3b8);padding:0 6px">输入股票名称/代码关键词开始吧</div>
       <n-button type="info" @click="SendDanmu" v-if="data.enableDanmu">
         <n-icon :component="ChatboxOutline"/> &nbsp;发送弹幕
       </n-button>
@@ -4470,7 +4324,7 @@ watch([tdxAmountFilter, filteredTdxTransactionList], () => {
         <n-button size="tiny" type="success" @click="copyToClipboard">复制到剪切板</n-button>
         <n-button size="tiny" type="primary" @click="saveAsMarkdown">保存为Markdown文件</n-button>
         <n-button size="tiny" type="primary" @click="saveAsWord">保存为Word文件</n-button>
-        <n-button size="tiny" type="error" @click="share(data.code,data.name)">分享到项目社区</n-button>
+
       </n-flex>
     </template>
   </n-modal>
@@ -4516,7 +4370,9 @@ watch([tdxAmountFilter, filteredTdxTransactionList], () => {
     <template #header>
       <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;">
         <span>{{ (data.name || '') + '（' + (data.code || '') + '）' }}</span>
+        <span v-if="tdxMinuteBundle" style="font-size:10px; color:#999;">{{ tdxMinuteBundle.source || '行情源待确认' }} · 分时日期 {{ tdxMinuteBundle.date || '未提供' }} · 接收于 {{ tdxMinuteBundle.receivedAt ? new Date(tdxMinuteBundle.receivedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用' }}</span>
         <template v-if="tdxRealTimeInfo.price > 0">
+          <span style="font-size:10px; color:#999;">{{ tdxRealTimeInfo.source }} · 数据时间 {{ tdxRealTimeInfo.time || '未提供' }} · 接收于 {{ tdxRealTimeInfo.receivedAt ? new Date(tdxRealTimeInfo.receivedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '时间不可用' }}</span>
           <span style="font-size:14px; font-weight:bold;" :style="{ color: tdxRealTimeInfo.changePercent >= 0 ? '#d03050' : '#18a058' }">
             {{ tdxRealTimeInfo.price.toFixed(2) }}
           </span>

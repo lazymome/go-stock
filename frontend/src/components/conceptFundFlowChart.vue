@@ -2,7 +2,32 @@
 import {onBeforeUnmount, onMounted, ref, watch, computed} from "vue";
 import {GetConceptFundFlowListByDate, GetConceptFundFlowTopListByDate, GetAllConceptCodes, IsTradingDay, GetLatestTradingDay} from "../../wailsjs/go/main/App";
 import BKConstituentsModal from "./BKConstituentsModal.vue";
-import * as echarts from "echarts";
+import {init as initEChart, use as useECharts} from "echarts/core";
+import type {ECharts} from "echarts/core";
+import type {EChartsOption} from "echarts";
+import {BarChart, LineChart} from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+} from "echarts/components";
+import {CanvasRenderer} from "echarts/renderers";
+
+useECharts([
+  BarChart, LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendPlainComponent,
+  TitleComponent,
+  MarkLineComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
+  CanvasRenderer,
+]);
 
 const props = defineProps({
   darkTheme: {
@@ -24,7 +49,7 @@ const chartRef = ref(null)
 const topList = ref<any[]>([])
 const loading = ref(false)
 const refreshInterval = ref<any>(null)
-let chart: echarts.ECharts | null = null
+let chart: ECharts | null = null
 
 // 临时添加的概念
 const extraSectors = ref<any[]>([])
@@ -126,7 +151,7 @@ function renderRankChart() {
   const ranked = [...inflowTop, ...outflowTop].sort((a: any, b: any) => b.netInflow - a.netInflow)
   if (ranked.length === 0) return
   if (!chart && chartRef.value) {
-    chart = echarts.init(chartRef.value)
+    chart = initEChart(chartRef.value)
   }
   if (!chart) return
   bindChartClick()
@@ -135,7 +160,7 @@ function renderRankChart() {
   const bgColor = props.darkTheme ? '#1a1a2e' : '#fff'
   const compact = props.compact
 
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     backgroundColor: bgColor,
     title: compact ? {show: false} : {
       text: `${selectedDate.value} 概念资金流向 - 净流入排名（点击概念查看日内趋势）`,
@@ -438,7 +463,7 @@ function renderChart(allData: { code: string; name: string; isInflow: boolean; p
   }
 
   if (!chart && chartRef.value) {
-    chart = echarts.init(chartRef.value)
+    chart = initEChart(chartRef.value)
   }
   if (!chart) return
   bindChartClick()
@@ -449,7 +474,7 @@ function renderChart(allData: { code: string; name: string; isInflow: boolean; p
   const focusTitle = focusSectorName.value ? `聚焦「${focusSectorName.value}」日内趋势` : '多概念对比'
 
   const compact = props.compact
-  const option: echarts.EChartsOption = {
+  const option: EChartsOption = {
     backgroundColor: bgColor,
     title: compact ? {show: false} : {
       text: `${dateLabel} 概念资金流向 - ${focusTitle}`,
